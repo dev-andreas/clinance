@@ -34,7 +34,7 @@ func formatMonths(m int) string {
 	if r := m % 12; r > 0 {
 		parts = append(parts, plural(r, "month"))
 	}
-	return fmt.Sprintf("%s (%d months)", strings.Join(parts, " "), m)
+	return fmt.Sprintf("%s (%s)", strings.Join(parts, " "), plural(m, "month"))
 }
 
 func plural(n int, unit string) string {

@@ -2,6 +2,7 @@
 package calc
 
 import (
+	"errors"
 	"math"
 
 	"github.com/dev-andreas/finance-planner/internal/model"
@@ -106,6 +107,9 @@ func simulate(p model.Params, stop func(model.Period) bool, monthStop func(int, 
 		interest := (balance + weighted) * rate
 		balance += deposits + interest
 		contributed += deposits
+		if math.IsNaN(balance) || math.IsInf(balance, 0) {
+			return model.Result{}, 0, errors.New("calculation produced a non-finite balance")
+		}
 
 		period := model.Period{
 			Index:         i + 1,
