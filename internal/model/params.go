@@ -4,6 +4,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"math"
 )
 
 // Months is a length of time in whole months. All intervals and durations use it.
@@ -94,14 +95,37 @@ func (p Params) Validate() error {
 	if p.Increase.Kind == IncreasePercent && p.Increase.Value <= -1 {
 		errs = append(errs, errors.New("percentage savings increase must be greater than -100%"))
 	}
-	if p.Rate.PerInterval != nil && len(errs) == 0 && len(p.Rate.PerInterval) != p.Periods() {
+	if p.Rate.PerInterval != nil && len(p.Rate.PerInterval) != p.Periods() {
 		errs = append(errs, fmt.Errorf("got %d interest rates but the duration has %d interest intervals", len(p.Rate.PerInterval), p.Periods()))
 	}
-	for _, r := range append([]float64{p.Rate.Fixed}, p.Rate.PerInterval...) {
+	if p.Increase.Kind == IncreaseFixed && p.Increase.Value < 0 {
+		errs = append(errs, errors.New("fixed savings increase must not be negative"))
+	}
+	if !isFinite(p.StartCapital) {
+		errs = append(errs, errors.New("starting capital must be finite"))
+	}
+	if !isFinite(p.Savings) {
+		errs = append(errs, errors.New("savings must be finite"))
+	}
+	if !isFinite(p.Increase.Value) {
+		errs = append(errs, errors.New("savings increase must be finite"))
+	}
+
+	// Validate interest rates.
+	rates := append([]float64{p.Rate.Fixed}, p.Rate.PerInterval...)
+	for _, r := range rates {
+		if !isFinite(r) {
+			errs = append(errs, errors.New("interest rates must be finite"))
+			break
+		}
 		if r <= -1 {
 			errs = append(errs, errors.New("interest rates must be greater than -100%"))
 			break
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func isFinite(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
 }

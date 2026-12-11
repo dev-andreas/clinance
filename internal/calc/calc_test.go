@@ -37,7 +37,7 @@ func TestMonthlyDepositsProRata(t *testing.T) {
 		Rate:             model.RateSpec{Fixed: 0.12},
 		InterestInterval: 12, Savings: 100, SavingsInterval: 1, Duration: 12,
 	})
-	if !near(res.Final(), 1266) { // interest = 12% * 100 * 66/12 * ... = 66
+	if !near(res.Final(), 1266) { // interest = 12% * 100 * 66/12 = 66
 		t.Fatalf("got %v", res.Final())
 	}
 }
@@ -58,6 +58,51 @@ func TestRateListAndIncrease(t *testing.T) {
 	}
 }
 
+func TestFirstMonthReachingUsesMonths(t *testing.T) {
+	// 100 per month at 0% reaches 500 at the end of month 5, even though the
+	// interest interval is a year.
+	p := model.Params{
+		Rate:             model.RateSpec{Fixed: 0},
+		InterestInterval: 12, Savings: 100, SavingsInterval: 1, Duration: 12,
+	}
+	month, found, err := FirstMonthReaching(p, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !found || month != 5 {
+		t.Fatalf("got month %d, found %v", month, found)
+	}
+}
+
+func TestFirstMonthReachingAtInterestPayment(t *testing.T) {
+	p := model.Params{
+		Rate:             model.RateSpec{Fixed: 0.10},
+		InterestInterval: 12, StartCapital: 1000, Savings: 0, SavingsInterval: 1, Duration: 24,
+	}
+	month, found, err := FirstMonthReaching(p, 1100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !found || month != 12 {
+		t.Fatalf("got month %d, found %v", month, found)
+	}
+}
+
+func TestMeetsTargetToleratesRounding(t *testing.T) {
+	if !MeetsTarget(1999.9999999999986, 2000) {
+		t.Fatal("expected rounding error to count as reached")
+	}
+	if MeetsTarget(1999.99, 2000) {
+		t.Fatal("a real shortfall must not count as reached")
+	}
+	if MeetsTarget(1000, math.Inf(1)) {
+		t.Fatal("an infinite target cannot be reached")
+	}
+	if MeetsTarget(1000, math.NaN()) {
+		t.Fatal("a NaN target cannot be reached")
+	}
+}
+
 func TestValidation(t *testing.T) {
 	_, err := Run(model.Params{InterestInterval: 12, SavingsInterval: 1, Duration: 18})
 	if err == nil {
@@ -69,5 +114,11 @@ func TestValidation(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("expected error for wrong number of rates")
+	}
+	if _, err := Run(model.Params{
+		Rate:             model.RateSpec{Fixed: math.NaN()},
+		InterestInterval: 12, SavingsInterval: 1, Duration: 12,
+	}); err == nil {
+		t.Fatal("expected error for non-finite rate")
 	}
 }

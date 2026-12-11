@@ -11,6 +11,11 @@ import (
 type tableWriter struct{ precision int }
 
 func (t tableWriter) Write(w io.Writer, r model.Result) error {
+
+	if f := r.Finding; f != nil {
+		fmt.Fprintf(w, "%s: %s\n\n", f.Label, formatFinding(*f, t.precision))
+	}
+
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
 	p := t.precision
 	fmt.Fprintln(tw, "Period\tMonth\tRate %\tDeposits\tInterest\tContributed\tBalance\t")

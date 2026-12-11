@@ -33,6 +33,9 @@ func parseMonths(s string) (model.Months, error) {
 	case 'm':
 		return model.Months(n), nil
 	case 'y':
+		if n > int(^uint(0)>>1)/12 {
+			return 0, fmt.Errorf("time span %q is too large", s)
+		}
 		return model.Months(n * 12), nil
 	}
 	return 0, fmt.Errorf("invalid time span %q (use e.g. monthly, 3m, 10y)", s)

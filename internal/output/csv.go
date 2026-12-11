@@ -8,20 +8,76 @@ import (
 	"github.com/dev-andreas/finance-planner/internal/model"
 )
 
-type csvWriter struct{ precision int }
+type csvWriter struct {
+	precision int
+}
 
 func (c csvWriter) Write(w io.Writer, r model.Result) error {
 	cw := csv.NewWriter(w)
-	f := func(v float64) string { return strconv.FormatFloat(v, 'f', c.precision, 64) }
-	if err := cw.Write([]string{"period", "month", "rate_percent", "deposits", "interest", "contributions", "balance"}); err != nil {
+
+	f := func(v float64) string {
+		return strconv.FormatFloat(v, 'f', c.precision, 64)
+	}
+
+	header := []string{
+		"type",
+		"finding_name",
+		"finding_label",
+		"finding_value",
+		"finding_unit",
+		"period",
+		"month",
+		"rate_percent",
+		"deposits",
+		"interest",
+		"contributions",
+		"balance",
+	}
+
+	if err := cw.Write(header); err != nil {
 		return err
 	}
-	for _, x := range r.Periods {
-		rec := []string{strconv.Itoa(x.Index), strconv.Itoa(x.Month), f(x.Rate * 100), f(x.Deposits), f(x.Interest), f(x.Contributions), f(x.Balance)}
-		if err := cw.Write(rec); err != nil {
+
+	// Write solver finding, if present.
+	if r.Finding != nil {
+		unit := "amount"
+		if r.Finding.Unit == model.UnitMonths {
+			unit = "months"
+		}
+
+		record := []string{
+			"finding",
+			r.Finding.Key,
+			r.Finding.Label,
+			f(r.Finding.Value),
+			unit,
+			"", "", "", "", "", "", "",
+		}
+
+		if err := cw.Write(record); err != nil {
 			return err
 		}
 	}
+
+	// Write simulation periods.
+	for _, p := range r.Periods {
+		record := []string{
+			"period",
+			"", "", "", "",
+			strconv.Itoa(p.Index),
+			strconv.Itoa(p.Month),
+			f(p.Rate * 100),
+			f(p.Deposits),
+			f(p.Interest),
+			f(p.Contributions),
+			f(p.Balance),
+		}
+
+		if err := cw.Write(record); err != nil {
+			return err
+		}
+	}
+
 	cw.Flush()
 	return cw.Error()
 }

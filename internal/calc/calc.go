@@ -1,7 +1,11 @@
 // Package calc contains the business logic. It has no knowledge of CLI or output formats.
 package calc
 
-import "github.com/dev-andreas/finance-planner/internal/model"
+import (
+	"math"
+
+	"github.com/dev-andreas/finance-planner/internal/model"
+)
 
 // Run computes the accumulated capital for every interest payment interval.
 //
@@ -14,8 +18,59 @@ import "github.com/dev-andreas/finance-planner/internal/model"
 //   - The savings amount increases after the month in which an increase interval
 //     ends, i.e. the new amount applies from the following month on.
 func Run(p model.Params) (model.Result, error) {
+	return Simulate(p, nil)
+}
+
+// Simulate is Run with an early exit: after every interest interval, stop (if non-nil)
+// is called with the finished period, and returning true ends the simulation there.
+// p.Duration is therefore an upper limit.
+func Simulate(p model.Params, stop func(model.Period) bool) (model.Result, error) {
+	res, _, err := simulate(p, stop, nil)
+	return res, err
+}
+
+// FirstMonthReaching returns the first month at the end of which the balance
+// reaches target. Months are 1-based; month 0 means the starting capital already
+// reaches the target. found is false if the target is not reached within
+// p.Duration.
+//
+// A month is used rather than an interest interval because deposits alone can
+// bring the balance above the target between two interest payments.
+func FirstMonthReaching(p model.Params, target float64) (month int, found bool, err error) {
 	if err := p.Validate(); err != nil {
-		return model.Result{}, err
+		return 0, false, err
+	}
+	if MeetsTarget(p.StartCapital, target) {
+		return 0, true, nil
+	}
+
+	_, month, err = simulate(p, nil, func(m int, balance float64) bool {
+		return MeetsTarget(balance, target)
+	})
+	if err != nil {
+		return 0, false, err
+	}
+	return month, month != 0, nil
+}
+
+// MeetsTarget reports whether balance has reached target. It allows a small
+// relative rounding error so that a value produced by solving for the target is
+// not considered "not reached" because of floating-point noise.
+func MeetsTarget(balance, target float64) bool {
+	if balance >= target {
+		return true
+	}
+	if math.IsNaN(target) || math.IsInf(target, 0) {
+		return false
+	}
+	return target-balance <= 1e-9*math.Max(1, math.Abs(target))
+}
+
+// simulate is the shared engine. monthStop, if non-nil, is called at the end of
+// every month once that month's balance is final; returning true stops there.
+func simulate(p model.Params, stop func(model.Period) bool, monthStop func(int, float64) bool) (model.Result, int, error) {
+	if err := p.Validate(); err != nil {
+		return model.Result{}, 0, err
 	}
 
 	length := int(p.InterestInterval)
@@ -39,6 +94,12 @@ func Run(p model.Params) (model.Result, error) {
 			if p.Increase.Kind != model.IncreaseNone && month%int(p.Increase.Interval) == 0 {
 				deposit = p.Increase.Apply(deposit)
 			}
+
+			// Interest is only credited at the end of the interest interval.
+			// Until then the balance is the opening balance plus deposits so far.
+			if k < length && monthStop != nil && monthStop(month, balance+deposits) {
+				return res, month, nil
+			}
 		}
 
 		rate := p.Rate.At(i)
@@ -46,7 +107,7 @@ func Run(p model.Params) (model.Result, error) {
 		balance += deposits + interest
 		contributed += deposits
 
-		res.Periods = append(res.Periods, model.Period{
+		period := model.Period{
 			Index:         i + 1,
 			Month:         (i + 1) * length,
 			Rate:          rate,
@@ -54,7 +115,16 @@ func Run(p model.Params) (model.Result, error) {
 			Interest:      interest,
 			Contributions: contributed,
 			Balance:       balance,
-		})
+		}
+		res.Periods = append(res.Periods, period)
+
+		endMonth := (i + 1) * length
+		if monthStop != nil && monthStop(endMonth, balance) {
+			return res, endMonth, nil
+		}
+		if stop != nil && stop(period) {
+			return res, endMonth, nil
+		}
 	}
-	return res, nil
+	return res, 0, nil
 }

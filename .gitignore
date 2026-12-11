@@ -21,3 +21,6 @@ go.work
 
 repomix-output.xml
 .DS_Store
+
+# Built binary
+/finance-planner
