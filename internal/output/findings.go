@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/dev-andreas/finance-planner/internal/model"
+	"github.com/dev-andreas/clinance/internal/model"
 )
 
 func formatFinding(f model.Finding, precision int) string {

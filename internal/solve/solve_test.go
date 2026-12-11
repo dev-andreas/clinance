@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/dev-andreas/finance-planner/internal/calc"
-	"github.com/dev-andreas/finance-planner/internal/model"
+	"github.com/dev-andreas/clinance/internal/calc"
+	"github.com/dev-andreas/clinance/internal/model"
 )
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-6 }

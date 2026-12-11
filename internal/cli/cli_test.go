@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dev-andreas/finance-planner/internal/model"
+	"github.com/dev-andreas/clinance/internal/model"
 )
 
 func TestParseCompound(t *testing.T) {
@@ -309,7 +309,7 @@ func TestToolHelp(t *testing.T) {
 	if !errors.Is(err, flag.ErrHelp) {
 		t.Fatalf("err = %v, want flag.ErrHelp", err)
 	}
-	if !strings.Contains(buf.String(), "Usage: finance-planner compound") {
+	if !strings.Contains(buf.String(), "Usage: clinance compound") {
 		t.Fatalf("help output = %q", buf.String())
 	}
 }

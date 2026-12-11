@@ -7,7 +7,7 @@ import (
 	"io"
 	"math"
 
-	"github.com/dev-andreas/finance-planner/internal/model"
+	"github.com/dev-andreas/clinance/internal/model"
 )
 
 type OutputConfig struct {
@@ -77,7 +77,7 @@ func newFlagSet(tool, description string, stderr io.Writer) *flag.FlagSet {
 	fs := flag.NewFlagSet(tool, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.Usage = func() {
-		fmt.Fprintf(stderr, "Usage: finance-planner %s [flags]\n\n%s\n\nFlags:\n", tool, description)
+		fmt.Fprintf(stderr, "Usage: clinance %s [flags]\n\n%s\n\nFlags:\n", tool, description)
 		fs.SetOutput(stderr)
 		fs.PrintDefaults()
 		fs.SetOutput(io.Discard)

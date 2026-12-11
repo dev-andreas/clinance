@@ -1,17 +1,17 @@
-# finance-planner
+# clinance
 
 CLI toolbox for savings and interest calculations. Currency agnostic: all amounts are plain numbers.
 
 ## Build
 
 ```
-go build -o finance-planner ./cmd/finance-planner
+go build -o clinance ./cmd/clinance
 ```
 
 ## Usage
 
 ```
-./finance-planner <tool> [flags]
+./clinance <tool> [flags]
 ```
 
 | tool | question it answers |
@@ -20,24 +20,24 @@ go build -o finance-planner ./cmd/finance-planner
 | `required-savings` | What initial savings amount do I need to reach a target sum in a given time? |
 | `time-to-target` | How long does it take to reach a target sum with a given savings amount? |
 
-Run `./finance-planner help` for the list of tools and `./finance-planner <tool> -h` for the flags of a tool.
+Run `./clinance help` for the list of tools and `./clinance <tool> -h` for the flags of a tool.
 
 ### Examples
 
 ```
-./finance-planner compound \
+./clinance compound \
   -rate 5 -interest-interval yearly \
   -capital 1000 \
   -savings 100 -savings-interval monthly \
   -savings-increase 3% -savings-increase-interval 1y \
   -duration 10y
 
-./finance-planner required-savings \
+./clinance required-savings \
   -rate 5 -interest-interval yearly \
   -capital 1000 -savings-interval monthly \
   -duration 10y -target 30000
 
-./finance-planner time-to-target \
+./clinance time-to-target \
   -rate 5 -interest-interval yearly \
   -capital 1000 -savings 100 -savings-interval monthly \
   -target 30000

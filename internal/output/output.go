@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/dev-andreas/finance-planner/internal/model"
+	"github.com/dev-andreas/clinance/internal/model"
 )
 
 // Writer renders a result to w.

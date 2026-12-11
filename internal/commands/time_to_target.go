@@ -3,8 +3,8 @@ package commands
 import (
 	"io"
 
-	"github.com/dev-andreas/finance-planner/internal/cli"
-	"github.com/dev-andreas/finance-planner/internal/solve"
+	"github.com/dev-andreas/clinance/internal/cli"
+	"github.com/dev-andreas/clinance/internal/solve"
 )
 
 var timeToTargetCmd = Command{

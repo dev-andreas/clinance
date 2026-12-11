@@ -5,7 +5,7 @@ import (
 	"errors"
 	"math"
 
-	"github.com/dev-andreas/finance-planner/internal/model"
+	"github.com/dev-andreas/clinance/internal/model"
 )
 
 // Run computes the accumulated capital for every interest payment interval.

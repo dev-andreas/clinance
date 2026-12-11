@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/dev-andreas/finance-planner/internal/calc"
-	"github.com/dev-andreas/finance-planner/internal/model"
+	"github.com/dev-andreas/clinance/internal/calc"
+	"github.com/dev-andreas/clinance/internal/model"
 )
 
 // RequiredSavings finds the initial savings amount (paid every p.SavingsInterval,

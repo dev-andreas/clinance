@@ -5,7 +5,7 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/dev-andreas/finance-planner/internal/model"
+	"github.com/dev-andreas/clinance/internal/model"
 )
 
 type csvWriter struct {

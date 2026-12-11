@@ -134,7 +134,7 @@ func TestDispatchToolHelp(t *testing.T) {
 	if stdout != "" {
 		t.Fatalf("stdout = %q", stdout)
 	}
-	if !strings.Contains(stderr, "Usage: finance-planner compound") {
+	if !strings.Contains(stderr, "Usage: clinance compound") {
 		t.Fatalf("stderr = %q", stderr)
 	}
 }

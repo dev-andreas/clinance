@@ -9,9 +9,9 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/dev-andreas/finance-planner/internal/cli"
-	"github.com/dev-andreas/finance-planner/internal/model"
-	"github.com/dev-andreas/finance-planner/internal/output"
+	"github.com/dev-andreas/clinance/internal/cli"
+	"github.com/dev-andreas/clinance/internal/model"
+	"github.com/dev-andreas/clinance/internal/output"
 )
 
 type Command struct {
@@ -47,14 +47,14 @@ func Dispatch(args []string, stdout, stderr io.Writer) int {
 func printUsage(w io.Writer) {
 	cmds := All()
 	sort.Slice(cmds, func(i, j int) bool { return cmds[i].Name < cmds[j].Name })
-	fmt.Fprintln(w, "Usage: finance-planner <tool> [arguments]")
+	fmt.Fprintln(w, "Usage: clinance <tool> [arguments]")
 	fmt.Fprintln(w, "\nTools:")
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	for _, c := range cmds {
 		fmt.Fprintf(tw, "  %s\t%s\n", c.Name, c.Summary)
 	}
 	tw.Flush()
-	fmt.Fprintln(w, "\nRun 'finance-planner <tool> -h' for the arguments of a tool.")
+	fmt.Fprintln(w, "\nRun 'clinance <tool> -h' for the arguments of a tool.")
 }
 
 // usageError reports a bad command line (exit 2); -h is not an error (exit 0).
