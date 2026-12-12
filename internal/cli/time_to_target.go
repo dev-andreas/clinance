@@ -17,10 +17,14 @@ func ParseTimeToTarget(args []string, stderr io.Writer) (TimeToTargetConfig, err
 	fs := newFlagSet("time-to-target",
 		"Compute how long it takes to reach a target sum with a given savings amount.", stderr)
 	var c Common
-	c.Register(fs)
-	savings := fs.Float64("savings", 0, "amount saved every savings interval")
-	target := fs.Float64("target", 0, "sum to reach (required)")
-	maxDuration := fs.String("max-duration", "100y", "give up if the target is not reached within this time (ignored with a rate list, whose length is the limit)")
+	c.RegisterRequired(fs)
+	savings := fs.RequiredFloat64("savings",
+		"amount saved at the end of every savings interval")
+	target := fs.RequiredFloat64("target",
+		"capital to reach")
+	c.RegisterOptional(fs)
+	maxDuration := fs.OptionalString("max-duration", "100y",
+		"give up if the target is not reached within this time")
 	if err := fs.Parse(args); err != nil {
 		return TimeToTargetConfig{}, err
 	}
@@ -29,8 +33,14 @@ func ParseTimeToTarget(args []string, stderr io.Writer) (TimeToTargetConfig, err
 	if err != nil {
 		return TimeToTargetConfig{}, err
 	}
-	p.Savings = *savings
-	if err := requirePositive("target", *target); err != nil {
+	if p.Savings, err = parseRequiredFloat("savings", *savings); err != nil {
+		return TimeToTargetConfig{}, err
+	}
+	targetValue, err := parseRequiredFloat("target", *target)
+	if err != nil {
+		return TimeToTargetConfig{}, err
+	}
+	if err := requirePositive("target", targetValue); err != nil {
 		return TimeToTargetConfig{}, err
 	}
 
@@ -49,5 +59,5 @@ func ParseTimeToTarget(args []string, stderr io.Writer) (TimeToTargetConfig, err
 	if err := p.Validate(); err != nil {
 		return TimeToTargetConfig{}, err
 	}
-	return TimeToTargetConfig{Params: p, Target: *target, Output: out}, nil
+	return TimeToTargetConfig{Params: p, Target: targetValue, Output: out}, nil
 }

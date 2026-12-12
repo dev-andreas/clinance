@@ -9,10 +9,14 @@ import (
 )
 
 func formatFinding(f model.Finding, precision int) string {
-	if f.Unit == model.UnitMonths {
-		return formatMonths(int(f.Value))
+	switch f.Unit {
+	case model.UnitMonths:
+		return formatMonths(int(math.Round(f.Value)))
+	case model.UnitPercent:
+		return fmt.Sprintf("%.*f%%", precision, f.Value*100)
+	default:
+		return fmt.Sprintf("%.*f", precision, f.Value)
 	}
-	return fmt.Sprintf("%.*f", precision, f.Value)
 }
 
 func roundFinding(f model.Finding, precision int) float64 {

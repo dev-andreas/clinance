@@ -80,13 +80,14 @@ func TestCSVWithFindingAndPeriods(t *testing.T) {
 	if len(records) != 3 {
 		t.Fatalf("got %d records:\n%s", len(records), buf.String())
 	}
-	if len(records[0]) != 12 || len(records[1]) != 12 || len(records[2]) != 12 {
+	if len(records[0]) != 13 || len(records[1]) != 13 || len(records[2]) != 13 {
 		t.Fatalf("unexpected column counts: %v", records)
 	}
 	if records[1][0] != "finding" || records[1][1] != "required_savings" || records[1][3] != "123.46" || records[1][4] != "amount" {
 		t.Fatalf("finding row = %v", records[1])
 	}
-	if records[2][0] != "period" || records[2][5] != "1" || records[2][11] != "1155.00" {
+	// period row: type, name,label,value,unit, period,month,rate,deposits,withdrawals,interest,contributions,balance
+	if records[2][0] != "period" || records[2][5] != "1" || records[2][8] != "100.00" || records[2][9] != "0.00" || records[2][12] != "1155.00" {
 		t.Fatalf("period row = %v", records[2])
 	}
 }

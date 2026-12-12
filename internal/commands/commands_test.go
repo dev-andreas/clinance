@@ -92,7 +92,7 @@ func TestDispatchTimeToTarget(t *testing.T) {
 func TestDispatchRuntimeError(t *testing.T) {
 	code, stdout, stderr := run("time-to-target",
 		"-rate", "0", "-interest-interval", "yearly",
-		"-savings", "100", "-savings-interval", "monthly",
+		"-capital", "0", "-savings", "100", "-savings-interval", "monthly",
 		"-target", "5000", "-max-duration", "1y")
 	if code != 1 {
 		t.Fatalf("code = %d", code)
@@ -106,7 +106,7 @@ func TestDispatchRuntimeError(t *testing.T) {
 }
 
 func TestDispatchUsageError(t *testing.T) {
-	code, _, stderr := run("compound", "-interest-interval", "yearly", "-duration", "1y")
+	code, _, stderr := run("compound", "-capital", "0", "-savings", "0", "-interest-interval", "yearly", "-duration", "1y")
 	if code != 2 {
 		t.Fatalf("code = %d", code)
 	}
@@ -117,7 +117,7 @@ func TestDispatchUsageError(t *testing.T) {
 
 func TestDispatchInvalidFormat(t *testing.T) {
 	code, _, stderr := run("compound",
-		"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-format", "xml")
+		"-rate", "5", "-interest-interval", "yearly", "-capital", "0", "-savings", "0", "-duration", "1y", "-format", "xml")
 	if code != 2 {
 		t.Fatalf("code = %d", code)
 	}

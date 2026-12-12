@@ -21,7 +21,7 @@ type Command struct {
 }
 
 func All() []Command {
-	return []Command{compoundCmd, requiredSavingsCmd, timeToTargetCmd}
+	return []Command{compoundCmd, requiredSavingsCmd, timeToTargetCmd, withdrawCmd, withdrawalDurationCmd, requiredWithdrawalCmd}
 }
 
 func Dispatch(args []string, stdout, stderr io.Writer) int {
@@ -57,7 +57,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "\nRun 'clinance <tool> -h' for the arguments of a tool.")
 }
 
-// usageError reports a bad command line (exit 2); -h is not an error (exit 0).
+// usageError reports a bad command line (exit 2). -h is not an error (exit 0).
 func usageError(err error, stderr io.Writer) int {
 	if errors.Is(err, flag.ErrHelp) {
 		return 0

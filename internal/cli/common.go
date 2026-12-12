@@ -2,12 +2,11 @@
 package cli
 
 import (
-	"flag"
 	"fmt"
-	"io"
 	"math"
 
 	"github.com/dev-andreas/clinance/internal/model"
+	"github.com/dev-andreas/clinance/internal/output"
 )
 
 type OutputConfig struct {
@@ -15,25 +14,38 @@ type OutputConfig struct {
 	Precision int
 }
 
-// Common is the set of flags every tool understands. A tool registers it on its
-// FlagSet, adds its own flags, and calls Base after parsing.
+// Common is the set of flags every tool understands. A tool registers the
+// required part, adds its own flags, then registers the optional part.
 type Common struct {
 	rate, interestInterval, savingsInterval string
 	increase, increaseInterval              string
-	capital                                 float64
+	capital                                 string
 	format                                  string
 	precision                               int
 }
 
-func (c *Common) Register(fs *flag.FlagSet) {
-	fs.StringVar(&c.rate, "rate", "", "interest rate in percent per interest interval: one value (fixed) or comma-separated list, one per interval (required)")
-	fs.StringVar(&c.interestInterval, "interest-interval", "", "interest payment interval, e.g. monthly, quarterly, yearly, 6m (required)")
-	fs.Float64Var(&c.capital, "capital", 0, "starting capital")
-	fs.StringVar(&c.savingsInterval, "savings-interval", "", "savings interval, e.g. monthly, 2m, yearly (default: same as interest interval)")
-	fs.StringVar(&c.increase, "savings-increase", "", "savings increase: fixed amount (\"50\") or percentage (\"3%\")")
-	fs.StringVar(&c.increaseInterval, "savings-increase-interval", "yearly", "how often the savings increase is applied")
-	fs.StringVar(&c.format, "format", "table", "output format: table, csv, json")
-	fs.IntVar(&c.precision, "precision", 2, "decimal places in the output")
+// RegisterRequired registers the common flags that have no default value.
+func (c *Common) RegisterRequired(fs *Flags) {
+	fs.RequiredStringVar(&c.rate, "rate",
+		"nominal annual interest rate in percent. One value applies to every interest interval, or a comma-separated list gives one rate per interest interval")
+	fs.RequiredFloat64Var(&c.capital, "capital",
+		"capital at the start of the calculation")
+}
+
+// RegisterOptional registers the common flags that have defaults.
+func (c *Common) RegisterOptional(fs *Flags) {
+	fs.OptionalIntervalVar(&c.interestInterval, "interest-interval", "yearly",
+		"interest payment interval")
+	fs.OptionalIntervalVar(&c.savingsInterval, "savings-interval", "monthly",
+		"interval at which savings are added")
+	fs.OptionalStringVar(&c.increase, "savings-increase", "0",
+		"increase of the savings amount at each savings-increase-interval: a fixed amount such as 50, or a percentage of the current amount such as 3%")
+	fs.OptionalIntervalVar(&c.increaseInterval, "savings-increase-interval", "yearly",
+		"interval at which the savings increase is applied")
+	fs.OptionalEnumVar(&c.format, "format", "table",
+		"output format", output.Formats)
+	fs.OptionalIntVar(&c.precision, "precision", 2,
+		"number of decimal places shown in the output")
 }
 
 // Base builds the parts of model.Params that all tools share. Savings and Duration
@@ -43,18 +55,16 @@ func (c *Common) Base() (model.Params, OutputConfig, error) {
 		p   model.Params
 		err error
 	)
-	if p.Rate, err = parseRate(c.rate); err != nil {
+	if p.Rate, err = parseAnnualRate(c.rate); err != nil {
 		return p, OutputConfig{}, fmt.Errorf("-rate: %w", err)
 	}
-	if p.InterestInterval, err = requireMonths("interest-interval", c.interestInterval); err != nil {
-		return p, OutputConfig{}, err
+	if p.InterestInterval, err = parseMonths(c.interestInterval); err != nil {
+		return p, OutputConfig{}, fmt.Errorf("-interest-interval: %w", err)
 	}
+	p.Rate = convertRateToInterval(p.Rate, p.InterestInterval)
 
-	p.SavingsInterval = p.InterestInterval
-	if c.savingsInterval != "" {
-		if p.SavingsInterval, err = parseMonths(c.savingsInterval); err != nil {
-			return p, OutputConfig{}, fmt.Errorf("-savings-interval: %w", err)
-		}
+	if p.SavingsInterval, err = parseMonths(c.savingsInterval); err != nil {
+		return p, OutputConfig{}, fmt.Errorf("-savings-interval: %w", err)
 	}
 
 	incInterval, err := parseMonths(c.increaseInterval)
@@ -65,24 +75,15 @@ func (c *Common) Base() (model.Params, OutputConfig, error) {
 		return p, OutputConfig{}, fmt.Errorf("-savings-increase: %w", err)
 	}
 
-	p.StartCapital = c.capital
+	startCapital, err := parseRequiredFloat("capital", c.capital)
+	if err != nil {
+		return p, OutputConfig{}, err
+	}
+	p.StartCapital = startCapital
 	if c.precision < 0 {
 		return p, OutputConfig{}, fmt.Errorf("-precision must not be negative")
 	}
 	return p, OutputConfig{Format: c.format, Precision: c.precision}, nil
-}
-
-// newFlagSet creates a quiet FlagSet whose -h output goes to stderr.
-func newFlagSet(tool, description string, stderr io.Writer) *flag.FlagSet {
-	fs := flag.NewFlagSet(tool, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	fs.Usage = func() {
-		fmt.Fprintf(stderr, "Usage: clinance %s [flags]\n\n%s\n\nFlags:\n", tool, description)
-		fs.SetOutput(stderr)
-		fs.PrintDefaults()
-		fs.SetOutput(io.Discard)
-	}
-	return fs
 }
 
 func requireMonths(flagName, value string) (model.Months, error) {

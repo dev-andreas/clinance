@@ -29,6 +29,7 @@ func (c csvWriter) Write(w io.Writer, r model.Result) error {
 		"month",
 		"rate_percent",
 		"deposits",
+		"withdrawals",
 		"interest",
 		"contributions",
 		"balance",
@@ -43,6 +44,8 @@ func (c csvWriter) Write(w io.Writer, r model.Result) error {
 		unit := "amount"
 		if r.Finding.Unit == model.UnitMonths {
 			unit = "months"
+		} else if r.Finding.Unit == model.UnitPercent {
+			unit = "percent"
 		}
 
 		record := []string{
@@ -51,7 +54,7 @@ func (c csvWriter) Write(w io.Writer, r model.Result) error {
 			r.Finding.Label,
 			f(r.Finding.Value),
 			unit,
-			"", "", "", "", "", "", "",
+			"", "", "", "", "", "", "", "",
 		}
 
 		if err := cw.Write(record); err != nil {
@@ -68,6 +71,7 @@ func (c csvWriter) Write(w io.Writer, r model.Result) error {
 			strconv.Itoa(p.Month),
 			f(p.Rate * 100),
 			f(p.Deposits),
+			f(p.Withdrawals),
 			f(p.Interest),
 			f(p.Contributions),
 			f(p.Balance),

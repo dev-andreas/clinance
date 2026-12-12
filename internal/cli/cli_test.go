@@ -21,7 +21,7 @@ func TestParseCompound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Params.Periods() != 10 || cfg.Params.Rate.At(3) != 0.05 || cfg.Params.SavingsInterval != 1 {
+	if cfg.Params.Periods() != 10 || math.Abs(cfg.Params.Rate.At(3)-0.05) > 1e-12 || cfg.Params.SavingsInterval != 1 {
 		t.Fatalf("unexpected params: %+v", cfg.Params)
 	}
 	if cfg.Output.Format != "json" || cfg.Output.Precision != 3 {
@@ -29,9 +29,34 @@ func TestParseCompound(t *testing.T) {
 	}
 }
 
+func TestParseCompoundConvertsAnnualRateToInterval(t *testing.T) {
+	cfg, err := ParseCompound([]string{
+		"-rate", "12", "-interest-interval", "monthly", "-duration", "1y",
+		"-capital", "0", "-savings", "0",
+	}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(cfg.Params.Rate.At(0)-0.01) > 1e-12 {
+		t.Fatalf("monthly rate = %v, want 0.01", cfg.Params.Rate.At(0))
+	}
+
+	cfg, err = ParseCompound([]string{
+		"-rate", "6", "-interest-interval", "quarterly", "-duration", "1y",
+		"-capital", "0", "-savings", "0",
+	}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(cfg.Params.Rate.At(0)-0.015) > 1e-12 {
+		t.Fatalf("quarterly rate = %v, want 0.015", cfg.Params.Rate.At(0))
+	}
+}
+
 func TestParseRateList(t *testing.T) {
 	cfg, err := ParseCompound([]string{
 		"-rate", "1,2,3", "-interest-interval", "yearly", "-duration", "3y",
+		"-capital", "0", "-savings", "0",
 	}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -43,10 +68,10 @@ func TestParseRateList(t *testing.T) {
 
 func TestParseCompoundErrors(t *testing.T) {
 	bad := [][]string{
-		{"-rate", "1,2", "-interest-interval", "yearly", "-duration", "3y"}, // wrong list length
-		{"-rate", "1", "-interest-interval", "yearly", "-duration", "18m"},  // not a multiple
-		{"-rate", "1", "-interest-interval", "yearly"},                      // missing duration
-		{"-rate", "1", "-interest-interval", "yearly", "-duration", "1y", "-precision", "-1"},
+		{"-rate", "1,2", "-interest-interval", "yearly", "-duration", "3y", "-capital", "0", "-savings", "0"}, // wrong list length
+		{"-rate", "1", "-interest-interval", "yearly", "-duration", "18m", "-capital", "0", "-savings", "0"},  // not a multiple
+		{"-rate", "1", "-interest-interval", "yearly", "-capital", "0", "-savings", "0"},                      // missing duration
+		{"-rate", "1", "-interest-interval", "yearly", "-duration", "1y", "-capital", "0", "-savings", "0", "-precision", "-1"},
 	}
 	for _, args := range bad {
 		if _, err := ParseCompound(args, io.Discard); err == nil {
@@ -58,7 +83,7 @@ func TestParseCompoundErrors(t *testing.T) {
 func TestParseRequiredSavings(t *testing.T) {
 	cfg, err := ParseRequiredSavings([]string{
 		"-rate", "5", "-interest-interval", "yearly", "-duration", "10y",
-		"-savings-interval", "monthly", "-target", "30000",
+		"-capital", "1000", "-savings-interval", "monthly", "-target", "30000",
 	}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +95,7 @@ func TestParseRequiredSavings(t *testing.T) {
 
 func TestParseTimeToTarget(t *testing.T) {
 	cfg, err := ParseTimeToTarget([]string{
-		"-rate", "5", "-interest-interval", "yearly",
+		"-rate", "5", "-interest-interval", "yearly", "-capital", "0",
 		"-savings", "100", "-target", "30000", "-max-duration", "10y",
 	}, io.Discard)
 	if err != nil {
@@ -83,7 +108,7 @@ func TestParseTimeToTarget(t *testing.T) {
 
 func TestParseTimeToTargetRateListSetsDuration(t *testing.T) {
 	cfg, err := ParseTimeToTarget([]string{
-		"-rate", "1,2,3", "-interest-interval", "yearly",
+		"-rate", "1,2,3", "-interest-interval", "yearly", "-capital", "0",
 		"-savings", "100", "-target", "30000", "-max-duration", "1y",
 	}, io.Discard)
 	if err != nil {
@@ -103,12 +128,12 @@ func TestParseMonthsRejectsOverflow(t *testing.T) {
 func TestParseTargetMustBeFinite(t *testing.T) {
 	for _, target := range []string{"NaN", "Inf", "-Inf"} {
 		if _, err := ParseRequiredSavings([]string{
-			"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-target", target,
+			"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "0", "-target", target,
 		}, io.Discard); err == nil {
 			t.Errorf("required-savings accepted target %q", target)
 		}
 		if _, err := ParseTimeToTarget([]string{
-			"-rate", "5", "-interest-interval", "yearly", "-target", target,
+			"-rate", "5", "-interest-interval", "yearly", "-capital", "0", "-savings", "100", "-target", target,
 		}, io.Discard); err == nil {
 			t.Errorf("time-to-target accepted target %q", target)
 		}
@@ -171,8 +196,8 @@ func TestParsePercent(t *testing.T) {
 	}
 }
 
-func TestParseRate(t *testing.T) {
-	fixed, err := parseRate("5")
+func TestParseAnnualRate(t *testing.T) {
+	fixed, err := parseAnnualRate("5")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +205,7 @@ func TestParseRate(t *testing.T) {
 		t.Fatalf("fixed = %+v", fixed)
 	}
 
-	list, err := parseRate(" 1% , 2% , 3% ")
+	list, err := parseAnnualRate(" 1% , 2% , 3% ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,9 +214,28 @@ func TestParseRate(t *testing.T) {
 	}
 
 	for _, in := range []string{"", "1,,2", "1,x"} {
-		if _, err := parseRate(in); err == nil {
-			t.Errorf("parseRate(%q) succeeded, want error", in)
+		if _, err := parseAnnualRate(in); err == nil {
+			t.Errorf("parseAnnualRate(%q) succeeded, want error", in)
 		}
+	}
+}
+
+func TestConvertRateToInterval(t *testing.T) {
+	monthly := convertRateToInterval(model.RateSpec{Fixed: 0.12}, 1)
+	if math.Abs(monthly.Fixed-0.01) > 1e-12 {
+		t.Fatalf("monthly = %v", monthly.Fixed)
+	}
+	quarterly := convertRateToInterval(model.RateSpec{Fixed: 0.06}, 3)
+	if math.Abs(quarterly.Fixed-0.015) > 1e-12 {
+		t.Fatalf("quarterly = %v", quarterly.Fixed)
+	}
+	semiannual := convertRateToInterval(model.RateSpec{Fixed: 0.06}, 6)
+	if math.Abs(semiannual.Fixed-0.03) > 1e-12 {
+		t.Fatalf("semiannual = %v", semiannual.Fixed)
+	}
+	list := convertRateToInterval(model.RateSpec{PerInterval: []float64{0.12, 0.06}}, 3)
+	if len(list.PerInterval) != 2 || math.Abs(list.PerInterval[0]-0.03) > 1e-12 || math.Abs(list.PerInterval[1]-0.015) > 1e-12 {
+		t.Fatalf("list = %+v", list.PerInterval)
 	}
 }
 
@@ -231,19 +275,21 @@ func TestParseIncrease(t *testing.T) {
 func TestBaseDefaults(t *testing.T) {
 	cfg, err := ParseCompound([]string{
 		"-rate", "5", "-interest-interval", "quarterly", "-duration", "1y",
+		"-capital", "0", "-savings", "0",
 	}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Params.SavingsInterval != 3 {
-		t.Fatalf("savings interval = %v, want 3", cfg.Params.SavingsInterval)
+	if cfg.Params.SavingsInterval != 1 {
+		t.Fatalf("savings interval = %v, want 1", cfg.Params.SavingsInterval)
 	}
 	if cfg.Params.Increase.Kind != model.IncreaseNone {
 		t.Fatalf("increase = %+v, want none", cfg.Params.Increase)
 	}
 
 	cfg, err = ParseCompound([]string{
-		"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-savings-increase", "3%",
+		"-rate", "5", "-interest-interval", "yearly", "-duration", "1y",
+		"-capital", "0", "-savings", "0", "-savings-increase", "3%",
 	}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -253,16 +299,73 @@ func TestBaseDefaults(t *testing.T) {
 	}
 }
 
+func TestParseCompoundDefaults(t *testing.T) {
+	cfg, err := ParseCompound([]string{
+		"-rate", "5", "-duration", "1y", "-capital", "0", "-savings", "0",
+	}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Params.InterestInterval != 12 {
+		t.Fatalf("interest interval = %v, want 12", cfg.Params.InterestInterval)
+	}
+	if cfg.Params.SavingsInterval != 1 {
+		t.Fatalf("savings interval = %v, want 1", cfg.Params.SavingsInterval)
+	}
+	if cfg.Params.Increase.Kind != model.IncreaseNone {
+		t.Fatalf("increase = %+v, want none", cfg.Params.Increase)
+	}
+	if cfg.Params.StartCapital != 0 {
+		t.Fatalf("capital = %v, want 0", cfg.Params.StartCapital)
+	}
+	if cfg.Output.Format != "table" || cfg.Output.Precision != 2 {
+		t.Fatalf("output = %+v, want table/2", cfg.Output)
+	}
+}
+
+func TestParseWithdrawDefaults(t *testing.T) {
+	cfg, err := ParseWithdraw([]string{
+		"-rate", "5", "-capital", "0", "-withdrawal", "100", "-duration", "1y",
+	}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Params.WithdrawalInterval != 1 {
+		t.Fatalf("withdrawal interval = %v, want 1", cfg.Params.WithdrawalInterval)
+	}
+	if cfg.Params.WithdrawalIncrease.Kind != model.IncreaseNone {
+		t.Fatalf("withdrawal increase = %+v, want none", cfg.Params.WithdrawalIncrease)
+	}
+}
+
+func TestParseRequiredSavingsTargetIsRequired(t *testing.T) {
+	_, err := ParseRequiredSavings([]string{
+		"-rate", "5", "-duration", "1y", "-capital", "0",
+	}, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "-target is required") {
+		t.Fatalf("err = %v, want a missing target error", err)
+	}
+}
+
+func TestParseTimeToTargetSavingsIsRequired(t *testing.T) {
+	_, err := ParseTimeToTarget([]string{
+		"-rate", "5", "-capital", "0", "-target", "1000",
+	}, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "-savings is required") {
+		t.Fatalf("err = %v, want a missing savings error", err)
+	}
+}
+
 func TestParseCompoundValidationErrors(t *testing.T) {
 	bad := [][]string{
-		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "-1"},
-		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-savings", "-1"},
-		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "NaN"},
-		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-savings", "Inf"},
-		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-savings-increase", "-50"},
-		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-savings-increase", "-100%"},
-		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-savings-interval", "0m"},
-		{"-rate", "5", "-interest-interval", "0m", "-duration", "1y"},
+		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "-1", "-savings", "0"},
+		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "0", "-savings", "-1"},
+		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "NaN", "-savings", "0"},
+		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "0", "-savings", "Inf"},
+		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "0", "-savings", "0", "-savings-increase", "-50"},
+		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "0", "-savings", "0", "-savings-increase", "-100%"},
+		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "0", "-savings", "0", "-savings-interval", "0m"},
+		{"-rate", "5", "-interest-interval", "0m", "-duration", "1y", "-capital", "0", "-savings", "0"},
 	}
 	for _, args := range bad {
 		if _, err := ParseCompound(args, io.Discard); err == nil {
@@ -273,10 +376,10 @@ func TestParseCompoundValidationErrors(t *testing.T) {
 
 func TestParseRequiredSavingsErrors(t *testing.T) {
 	bad := [][]string{
-		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y"},                     // missing target
-		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-target", "0"},     // zero target
-		{"-rate", "5", "-interest-interval", "yearly", "-target", "1000"},                     // missing duration
-		{"-rate", "5", "-interest-interval", "yearly", "-duration", "18m", "-target", "1000"}, // not a multiple
+		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "0"},                     // missing target
+		{"-rate", "5", "-interest-interval", "yearly", "-duration", "1y", "-capital", "0", "-target", "0"},     // zero target
+		{"-rate", "5", "-interest-interval", "yearly", "-capital", "0", "-target", "1000"},                     // missing duration
+		{"-rate", "5", "-interest-interval", "yearly", "-duration", "18m", "-capital", "0", "-target", "1000"}, // not a multiple
 	}
 	for _, args := range bad {
 		if _, err := ParseRequiredSavings(args, io.Discard); err == nil {
@@ -287,7 +390,7 @@ func TestParseRequiredSavingsErrors(t *testing.T) {
 
 func TestParseTimeToTargetMaxDuration(t *testing.T) {
 	cfg, err := ParseTimeToTarget([]string{
-		"-rate", "5", "-interest-interval", "yearly", "-target", "1000", "-max-duration", "121m",
+		"-rate", "5", "-interest-interval", "yearly", "-capital", "0", "-savings", "100", "-target", "1000", "-max-duration", "121m",
 	}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -297,7 +400,7 @@ func TestParseTimeToTargetMaxDuration(t *testing.T) {
 	}
 
 	if _, err := ParseTimeToTarget([]string{
-		"-rate", "5", "-interest-interval", "yearly", "-target", "1000", "-max-duration", "11m",
+		"-rate", "5", "-interest-interval", "yearly", "-capital", "0", "-savings", "100", "-target", "1000", "-max-duration", "11m",
 	}, io.Discard); err == nil {
 		t.Fatal("expected an error when max-duration is shorter than one interest interval")
 	}
@@ -311,6 +414,77 @@ func TestToolHelp(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "Usage: clinance compound") {
 		t.Fatalf("help output = %q", buf.String())
+	}
+}
+
+func TestToolHelpMarksRequiredAndDefaults(t *testing.T) {
+	var buf bytes.Buffer
+	_, err := ParseCompound([]string{"-h"}, &buf)
+	if !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("err = %v, want flag.ErrHelp", err)
+	}
+	help := buf.String()
+	for _, want := range []string{
+		"Required flags:",
+		"Optional flags:",
+		"(required)",
+		"(default: yearly)",
+		"(default: monthly)",
+		"(default: table)",
+		"(default: 2)",
+		"annual interest rate in percent",
+	} {
+		if !strings.Contains(help, want) {
+			t.Errorf("help output does not contain %q:\n%s", want, help)
+		}
+	}
+	required := strings.Index(help, "Required flags:")
+	optional := strings.Index(help, "Optional flags:")
+	if required == -1 || optional == -1 || required > optional {
+		t.Errorf("help output does not put required flags first:\n%s", help)
+	}
+}
+
+func TestToolHelpListsAllEnumOptions(t *testing.T) {
+	var buf bytes.Buffer
+	_, err := ParseCompound([]string{"-h"}, &buf)
+	if !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("err = %v, want flag.ErrHelp", err)
+	}
+	help := buf.String()
+	for _, want := range []string{
+		"monthly, quarterly, semiannually, yearly, annually",
+		"table, csv, json",
+	} {
+		if !strings.Contains(help, want) {
+			t.Errorf("help output does not contain %q:\n%s", want, help)
+		}
+	}
+
+	enum := strings.Index(help, "monthly, quarterly, semiannually, yearly, annually")
+	also := strings.Index(help, "Also accepts <n>m or <n>y")
+	def := strings.Index(help, "(default: yearly)")
+	if enum == -1 || also == -1 || def == -1 || enum > also || also > def {
+		t.Errorf("help output should list enum values, then the extra formats, then the default:\n%s", help)
+	}
+}
+
+func TestWithdrawHelpListsAllBases(t *testing.T) {
+	var buf bytes.Buffer
+	_, err := ParseWithdraw([]string{"-h"}, &buf)
+	if !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("err = %v, want flag.ErrHelp", err)
+	}
+	help := buf.String()
+	for _, want := range []string{
+		"initial, current",
+		"(default: initial)",
+		"(default: monthly)",
+		"(default: 0)",
+	} {
+		if !strings.Contains(help, want) {
+			t.Errorf("help output does not contain %q:\n%s", want, help)
+		}
 	}
 }
 

@@ -6,6 +6,7 @@ type Period struct {
 	Month         int     `json:"month"`
 	Rate          float64 `json:"rate"`
 	Deposits      float64 `json:"deposits"`
+	Withdrawals   float64 `json:"withdrawals"`
 	Interest      float64 `json:"interest"`
 	Contributions float64 `json:"contributions"`
 	Balance       float64 `json:"balance"`
@@ -16,6 +17,7 @@ type Unit int
 const (
 	UnitAmount Unit = iota
 	UnitMonths
+	UnitPercent
 )
 
 type Finding struct {
@@ -47,6 +49,15 @@ func (r Result) TotalContributed() float64 {
 	}
 
 	return r.Periods[len(r.Periods)-1].Contributions
+}
+
+// TotalWithdrawn returns cumulative withdrawals.
+func (r Result) TotalWithdrawn() float64 {
+	var total float64
+	for _, p := range r.Periods {
+		total += p.Withdrawals
+	}
+	return total
 }
 
 // TotalInterest returns the cumulative interest earned.

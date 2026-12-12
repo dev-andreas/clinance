@@ -14,9 +14,12 @@ type CompoundConfig struct {
 func ParseCompound(args []string, stderr io.Writer) (CompoundConfig, error) {
 	fs := newFlagSet("compound", "Show how capital grows with interest and recurring savings.", stderr)
 	var c Common
-	c.Register(fs)
-	savings := fs.Float64("savings", 0, "amount saved every savings interval")
-	duration := fs.String("duration", "", "savings duration, e.g. 10y or 120m; multiple of the interest interval (required)")
+	c.RegisterRequired(fs)
+	duration := fs.RequiredString("duration",
+		"length of the calculation in months or years, e.g. 10y or 120m. Must be a multiple of the interest interval")
+	c.RegisterOptional(fs)
+	savings := fs.RequiredFloat64("savings",
+		"amount saved at the end of every savings interval")
 	if err := fs.Parse(args); err != nil {
 		return CompoundConfig{}, err
 	}
@@ -25,7 +28,11 @@ func ParseCompound(args []string, stderr io.Writer) (CompoundConfig, error) {
 	if err != nil {
 		return CompoundConfig{}, err
 	}
-	p.Savings = *savings
+	savingsValue, err := parseRequiredFloat("savings", *savings)
+	if err != nil {
+		return CompoundConfig{}, err
+	}
+	p.Savings = savingsValue
 	if p.Duration, err = requireMonths("duration", *duration); err != nil {
 		return CompoundConfig{}, err
 	}

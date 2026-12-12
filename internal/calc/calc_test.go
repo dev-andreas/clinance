@@ -160,7 +160,7 @@ func TestNonYearlyInterestInterval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Each 5-month interval receives 500; weighted deposits are 200.
+	// Each 5-month interval receives 500. weighted deposits are 200.
 	// Interest: 10 in the first interval, 35.50 in the second.
 	if len(res.Periods) != 2 || !near(res.Periods[0].Balance, 510) || !near(res.Final(), 1045.50) {
 		t.Fatalf("got %+v", res.Periods)

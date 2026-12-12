@@ -12,6 +12,7 @@ type jsonWriter struct{ precision int }
 
 type jsonSummary struct {
 	Contributed float64 `json:"contributed"`
+	Withdrawn   float64 `json:"withdrawn"`
 	Interest    float64 `json:"interest"`
 	Final       float64 `json:"final"`
 }
@@ -36,13 +37,15 @@ func (j jsonWriter) Write(w io.Writer, r model.Result) error {
 	}
 	doc := jsonDoc{
 		Periods: make([]model.Period, len(r.Periods)),
-		Summary: jsonSummary{round(r.TotalContributed()), round(r.TotalInterest()), round(r.Final())},
+		Summary: jsonSummary{round(r.TotalContributed()), round(r.TotalWithdrawn()), round(r.TotalInterest()), round(r.Final())},
 	}
 
 	if f := r.Finding; f != nil {
 		unit := "amount"
 		if f.Unit == model.UnitMonths {
 			unit = "months"
+		} else if f.Unit == model.UnitPercent {
+			unit = "percent"
 		}
 		doc.Finding = &jsonFinding{
 			Name:  f.Key,
@@ -53,8 +56,8 @@ func (j jsonWriter) Write(w io.Writer, r model.Result) error {
 	}
 
 	for i, p := range r.Periods {
-		p.Deposits, p.Interest, p.Contributions, p.Balance =
-			round(p.Deposits), round(p.Interest), round(p.Contributions), round(p.Balance)
+		p.Deposits, p.Withdrawals, p.Interest, p.Contributions, p.Balance =
+			round(p.Deposits), round(p.Withdrawals), round(p.Interest), round(p.Contributions), round(p.Balance)
 		doc.Periods[i] = p
 	}
 	enc := json.NewEncoder(w)

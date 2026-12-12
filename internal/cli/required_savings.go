@@ -16,9 +16,12 @@ func ParseRequiredSavings(args []string, stderr io.Writer) (RequiredSavingsConfi
 	fs := newFlagSet("required-savings",
 		"Compute the initial savings amount needed to reach a target sum within a given time.", stderr)
 	var c Common
-	c.Register(fs)
-	target := fs.Float64("target", 0, "sum to reach at the end of the duration (required)")
-	duration := fs.String("duration", "", "time available, e.g. 10y or 120m; multiple of the interest interval (required)")
+	c.RegisterRequired(fs)
+	target := fs.RequiredFloat64("target",
+		"capital to have at the end of the duration")
+	duration := fs.RequiredString("duration",
+		"time available in months or years, e.g. 10y or 120m. Must be a multiple of the interest interval")
+	c.RegisterOptional(fs)
 	if err := fs.Parse(args); err != nil {
 		return RequiredSavingsConfig{}, err
 	}
@@ -27,7 +30,11 @@ func ParseRequiredSavings(args []string, stderr io.Writer) (RequiredSavingsConfi
 	if err != nil {
 		return RequiredSavingsConfig{}, err
 	}
-	if err := requirePositive("target", *target); err != nil {
+	targetValue, err := parseRequiredFloat("target", *target)
+	if err != nil {
+		return RequiredSavingsConfig{}, err
+	}
+	if err := requirePositive("target", targetValue); err != nil {
 		return RequiredSavingsConfig{}, err
 	}
 	if p.Duration, err = requireMonths("duration", *duration); err != nil {
@@ -36,5 +43,5 @@ func ParseRequiredSavings(args []string, stderr io.Writer) (RequiredSavingsConfi
 	if err := p.Validate(); err != nil {
 		return RequiredSavingsConfig{}, err
 	}
-	return RequiredSavingsConfig{Params: p, Target: *target, Output: out}, nil
+	return RequiredSavingsConfig{Params: p, Target: targetValue, Output: out}, nil
 }

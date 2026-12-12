@@ -14,6 +14,9 @@ type Writer interface {
 	Write(w io.Writer, r model.Result) error
 }
 
+// Formats lists the supported output format names.
+var Formats = []string{"table", "csv", "json"}
+
 // New returns the Writer for the given format name.
 func New(format string, precision int) (Writer, error) {
 	switch strings.ToLower(format) {
@@ -24,5 +27,5 @@ func New(format string, precision int) (Writer, error) {
 	case "json":
 		return jsonWriter{precision}, nil
 	}
-	return nil, fmt.Errorf("unknown output format %q (use table, csv or json)", format)
+	return nil, fmt.Errorf("unknown output format %q (use %s)", format, strings.Join(Formats, ", "))
 }
