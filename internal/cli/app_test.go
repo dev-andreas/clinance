@@ -120,13 +120,31 @@ func TestRunWithRegistryToolError(t *testing.T) {
 	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulate.SimulationResult, Format, error) {
 		return simulate.SimulationResult{}, "", errors.New("boom")
 	}))
-	var out, err bytes.Buffer
-	code := runWithRegistry(reg, []string{"demo", "--required", "x"}, &out, &err)
+	var out, errBuf bytes.Buffer
+	code := runWithRegistry(reg, []string{"demo", "--required", "x"}, &out, &errBuf)
 	if code != 1 {
 		t.Fatalf("expected code 1, got %d", code)
 	}
-	if strings.TrimSpace(err.String()) != "Error: boom" {
-		t.Fatalf("unexpected stderr: %q", err.String())
+	if strings.TrimSpace(errBuf.String()) != "Error: the calculation could not be completed." {
+		t.Fatalf("unexpected stderr: %q", errBuf.String())
+	}
+}
+
+func TestRunWithRegistryMapsSimulationDomainError(t *testing.T) {
+	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulate.SimulationResult, Format, error) {
+		return simulate.SimulationResult{}, "", simulate.ErrInvalidDuration
+	}))
+	var out, errBuf bytes.Buffer
+	code := runWithRegistry(reg, []string{"demo", "--required", "x"}, &out, &errBuf)
+	if code != 1 {
+		t.Fatalf("expected code 1, got %d", code)
+	}
+	stderr := errBuf.String()
+	if strings.Contains(stderr, "duration must be greater than 0") || strings.Contains(strings.ToLower(stderr), "simulate") {
+		t.Fatalf("simulation-domain details leaked to stderr: %q", stderr)
+	}
+	if !strings.Contains(stderr, "duration is not valid") {
+		t.Fatalf("expected user-facing duration message, got: %q", stderr)
 	}
 }
 

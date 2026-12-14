@@ -4,8 +4,6 @@
 package cli
 
 import (
-	"fmt"
-
 	"github.com/dev-andreas/clinance/internal/simulate"
 )
 
@@ -261,7 +259,7 @@ func runInvest(values map[string]string) (simulate.SimulationResult, Format, err
 		stop,
 	)
 	if err != nil {
-		return simulate.SimulationResult{}, "", fmt.Errorf("could not run calculation: %w", err)
+		return simulate.SimulationResult{}, "", err
 	}
 	return res, format, nil
 }
@@ -340,7 +338,7 @@ func runWithdraw(values map[string]string) (simulate.SimulationResult, Format, e
 			growthInterval,
 		)
 	default:
-		return simulate.SimulationResult{}, "", fmt.Errorf("withdrawal: unsupported mode %q", wd.Mode)
+		return simulate.SimulationResult{}, "", invalidArg("withdrawal: unsupported mode %q", wd.Mode)
 	}
 
 	stop := BuildStopCriterion(stopSpec, "down")
@@ -354,7 +352,7 @@ func runWithdraw(values map[string]string) (simulate.SimulationResult, Format, e
 		stop,
 	)
 	if err != nil {
-		return simulate.SimulationResult{}, "", fmt.Errorf("could not run calculation: %w", err)
+		return simulate.SimulationResult{}, "", err
 	}
 	return res, format, nil
 }

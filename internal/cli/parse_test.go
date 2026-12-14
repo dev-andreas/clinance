@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"math"
 	"strings"
 	"testing"
@@ -20,6 +21,9 @@ func TestParsePositiveFloat(t *testing.T) {
 		_, err := ParsePositiveFloat("amount", in)
 		if err == nil {
 			t.Fatalf("expected error for %q", in)
+		}
+		if !errors.Is(err, ErrInvalidArgument) {
+			t.Fatalf("expected ErrInvalidArgument for %q, got %v", in, err)
 		}
 	}
 }
@@ -210,7 +214,11 @@ func TestParseFormat(t *testing.T) {
 			t.Fatalf("%s: got %v err=%v want %v", in, got, err, want)
 		}
 	}
-	if _, err := ParseFormat("format", "json"); err == nil {
+	_, err := ParseFormat("format", "json")
+	if err == nil {
 		t.Fatal("expected error")
+	}
+	if !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("expected ErrInvalidArgument, got %v", err)
 	}
 }

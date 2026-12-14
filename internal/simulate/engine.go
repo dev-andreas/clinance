@@ -1,8 +1,16 @@
 package simulate
 
 import (
+	"errors"
 	"fmt"
 	"math"
+)
+
+var (
+	// ErrInvalidDuration indicates that the simulation duration is not valid.
+	ErrInvalidDuration = errors.New("invalid duration")
+	// ErrInvalidInterestRateInterval indicates that the interest interval is not valid.
+	ErrInvalidInterestRateInterval = errors.New("invalid interest rate interval")
 )
 
 // SimulationMonth is the simulated end state of a month
@@ -47,15 +55,11 @@ func Simulate(
 ) (SimulationResult, error) {
 
 	if duration <= 0 {
-		return SimulationResult{}, fmt.Errorf(
-			"duration must be greater or equal than zero",
-		)
+		return SimulationResult{}, fmt.Errorf("%w: must be greater than 0", ErrInvalidDuration)
 	}
 
 	if interestRateInterval <= 0 {
-		return SimulationResult{}, fmt.Errorf(
-			"interestRateInterval must be greater than zero",
-		)
+		return SimulationResult{}, fmt.Errorf("%w: must be greater than 0", ErrInvalidInterestRateInterval)
 	}
 
 	simulationResult := SimulationResult{

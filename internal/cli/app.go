@@ -66,7 +66,7 @@ func runWithRegistry(reg *Registry, args []string, stdout, stderr io.Writer) int
 		return 0
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "Error: %v\n\n", err)
+		fmt.Fprintf(stderr, "Error: %s\n\n", userFacingError(err))
 		WriteToolHelp(stderr, tool)
 		return 2
 	}
@@ -74,19 +74,19 @@ func runWithRegistry(reg *Registry, args []string, stdout, stderr io.Writer) int
 	// Validate required args are present.
 	missing := missingRequiredArgs(tool, values)
 	if len(missing) > 0 {
-		fmt.Fprintf(stderr, "Error: missing required argument(s): %s\n\n", strings.Join(missing, ", "))
+		fmt.Fprintf(stderr, "Error: %s\n\n", userFacingError(invalidArg("missing required argument(s): %s", strings.Join(missing, ", "))))
 		WriteToolHelp(stderr, tool)
 		return 2
 	}
 
 	result, format, err := tool.Run(values)
 	if err != nil {
-		fmt.Fprintf(stderr, "Error: %v\n", err)
+		fmt.Fprintf(stderr, "Error: %s\n", userFacingError(err))
 		return 1
 	}
 
 	if err := Render(stdout, format, result); err != nil {
-		fmt.Fprintf(stderr, "Error: could not write output: %v\n", err)
+		fmt.Fprintf(stderr, "Error: the result could not be written to the output.\n")
 		return 1
 	}
 	return 0
@@ -118,7 +118,7 @@ func parseToolArgs(tool Tool, args []string) (map[string]string, bool, error) {
 	}
 	// Reject unexpected positional args.
 	if fs.NArg() > 0 {
-		return nil, false, fmt.Errorf("unexpected argument(s): %s", strings.Join(fs.Args(), " "))
+		return nil, false, fmt.Errorf("%w: %s", ErrUnexpectedArguments, strings.Join(fs.Args(), " "))
 	}
 
 	values := map[string]string{}
@@ -134,13 +134,18 @@ func normalizeFlagError(tool Tool, err error) error {
 	msg := err.Error()
 	// flag package messages like "flag provided but not defined: -foo"
 	// make them a bit more user friendly.
-	msg = strings.TrimPrefix(msg, "flag provided but not defined: ")
-	if msg != err.Error() {
-		return fmt.Errorf("unknown argument %s. Run '%s help %s' to see the available arguments.", msg, programName, tool.Name)
+	stripped := strings.TrimPrefix(msg, "flag provided but not defined: ")
+	if stripped != msg {
+		return unknownArg("unknown argument %s. Run '%s help %s' to see the available arguments.", stripped, programName, tool.Name)
 	}
-	msg = err.Error()
-	msg = strings.TrimPrefix(msg, "invalid value ")
-	return fmt.Errorf("%s", msg)
+	stripped = strings.TrimPrefix(msg, "invalid value ")
+	if stripped != msg {
+		return invalidArg("%s", stripped)
+	}
+	if strings.Contains(msg, "flag needs an argument") {
+		return invalidArg("%s", msg)
+	}
+	return invalidArg("%s", msg)
 }
 
 func missingRequiredArgs(tool Tool, values map[string]string) []string {

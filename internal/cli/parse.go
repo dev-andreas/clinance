@@ -17,10 +17,10 @@ import (
 func ParsePositiveFloat(name, raw string) (float64, error) {
 	v, err := parseFloat(raw)
 	if err != nil {
-		return 0, fmt.Errorf("%s: must be a number (got %q)", name, raw)
+		return 0, invalidArg("%s: must be a number (got %q)", name, raw)
 	}
 	if v <= 0 || math.IsNaN(v) || math.IsInf(v, 0) {
-		return 0, fmt.Errorf("%s: must be greater than 0 (got %q)", name, raw)
+		return 0, invalidArg("%s: must be greater than 0 (got %q)", name, raw)
 	}
 	return v, nil
 }
@@ -29,10 +29,10 @@ func ParsePositiveFloat(name, raw string) (float64, error) {
 func ParseNonNegativeFloat(name, raw string) (float64, error) {
 	v, err := parseFloat(raw)
 	if err != nil {
-		return 0, fmt.Errorf("%s: must be a number (got %q)", name, raw)
+		return 0, invalidArg("%s: must be a number (got %q)", name, raw)
 	}
 	if v < 0 || math.IsNaN(v) || math.IsInf(v, 0) {
-		return 0, fmt.Errorf("%s: must be 0 or greater (got %q)", name, raw)
+		return 0, invalidArg("%s: must be 0 or greater (got %q)", name, raw)
 	}
 	return v, nil
 }
@@ -45,10 +45,10 @@ func parseFloat(raw string) (float64, error) {
 func ParseDurationMonths(name, raw string) (int, error) {
 	months, err := parseMonthsSuffix(raw)
 	if err != nil {
-		return 0, fmt.Errorf("%s: %v (examples: 10y, 120m)", name, err)
+		return 0, invalidArg("%s: %v (examples: 10y, 120m)", name, err)
 	}
 	if months <= 0 {
-		return 0, fmt.Errorf("%s: must be greater than 0", name)
+		return 0, invalidArg("%s: must be greater than 0", name)
 	}
 	return months, nil
 }
@@ -79,7 +79,7 @@ func parseMonthsSuffix(raw string) (int, error) {
 func ParseIntervalMonths(name, raw string) (int, error) {
 	months, err := parseMonthsSuffix(raw)
 	if err != nil {
-		return 0, fmt.Errorf("%s: %v (examples: 1m, 3m, 1y)", name, err)
+		return 0, invalidArg("%s: %v (examples: 1m, 3m, 1y)", name, err)
 	}
 	return months, nil
 }
@@ -97,16 +97,16 @@ func ParsePercentSpec(name, raw string) (PercentSpec, error) {
 	s := strings.TrimSpace(raw)
 	parts := strings.Split(s, ":")
 	if len(parts) > 2 {
-		return PercentSpec{}, fmt.Errorf("%s: use <number>%% or <number>%%:<interval> (examples: 2%%, 2%%:1y)", name)
+		return PercentSpec{}, invalidArg("%s: use <number>%% or <number>%%:<interval> (examples: 2%%, 2%%:1y)", name)
 	}
 	rateStr := strings.TrimSpace(parts[0])
 	if !strings.HasSuffix(rateStr, "%") {
-		return PercentSpec{}, fmt.Errorf("%s: must end with %% (examples: 2%%, 2%%:1y)", name)
+		return PercentSpec{}, invalidArg("%s: must end with %% (examples: 2%%, 2%%:1y)", name)
 	}
 	numStr := strings.TrimSuffix(rateStr, "%")
 	ratePct, err := parseFloat(numStr)
 	if err != nil || ratePct < 0 || math.IsNaN(ratePct) || math.IsInf(ratePct, 0) {
-		return PercentSpec{}, fmt.Errorf("%s: percentage must be a number 0 or greater (got %q)", name, raw)
+		return PercentSpec{}, invalidArg("%s: percentage must be a number 0 or greater (got %q)", name, raw)
 	}
 	spec := PercentSpec{Rate: ratePct / 100.0, IntervalMonths: 12, IntervalGiven: false}
 	if len(parts) == 2 {
@@ -135,7 +135,7 @@ type InterestSpec struct {
 func ParseInterestSpec(name, raw string, durationMonths int) (InterestSpec, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
-		return InterestSpec{}, fmt.Errorf("%s: a value is required (examples: 5%%, 5%%:1y, 2%%,2.1%%,5.3%%:1y)", name)
+		return InterestSpec{}, invalidArg("%s: a value is required (examples: 5%%, 5%%:1y, 2%%,2.1%%,5.3%%:1y)", name)
 	}
 
 	// Determine if there's an interval suffix for the whole spec.
@@ -161,31 +161,31 @@ func ParseInterestSpec(name, raw string, durationMonths int) (InterestSpec, erro
 	for _, c := range chunks {
 		c = strings.TrimSpace(c)
 		if c == "" {
-			return InterestSpec{}, fmt.Errorf("%s: empty value in interest list %q", name, raw)
+			return InterestSpec{}, invalidArg("%s: empty value in interest list %q", name, raw)
 		}
 		if !strings.HasSuffix(c, "%") {
-			return InterestSpec{}, fmt.Errorf("%s: each interest rate must end with %% (got %q)", name, c)
+			return InterestSpec{}, invalidArg("%s: each interest rate must end with %% (got %q)", name, c)
 		}
 		numStr := strings.TrimSuffix(c, "%")
 		v, err := parseFloat(numStr)
 		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
-			return InterestSpec{}, fmt.Errorf("%s: interest rate must be a number (got %q)", name, c)
+			return InterestSpec{}, invalidArg("%s: interest rate must be a number (got %q)", name, c)
 		}
 		// Interest can be 0 or positive (or even negative in principle, but spec states float; allow >= -100)
 		if v < -100 {
-			return InterestSpec{}, fmt.Errorf("%s: interest rate cannot be less than -100%% (got %q)", name, c)
+			return InterestSpec{}, invalidArg("%s: interest rate cannot be less than -100%% (got %q)", name, c)
 		}
 		rates = append(rates, v/100.0)
 	}
 	if len(rates) == 0 {
-		return InterestSpec{}, fmt.Errorf("%s: at least one interest rate is required", name)
+		return InterestSpec{}, invalidArg("%s: at least one interest rate is required", name)
 	}
 
 	// Validate list coverage: length of list * interest interval >= duration.
 	if len(rates) > 1 {
 		covered := len(rates) * intervalMonths
 		if covered < durationMonths {
-			return InterestSpec{}, fmt.Errorf(
+			return InterestSpec{}, invalidArg(
 				"%s: %d interest rates with an interval of %d month(s) cover %d month(s), but the duration is %d month(s); provide more rates or a longer interval",
 				name, len(rates), intervalMonths, covered, durationMonths,
 			)
@@ -244,7 +244,7 @@ func ParseSavingsSpec(name, raw string) (SavingsSpec, error) {
 	s := strings.TrimSpace(raw)
 	parts := strings.Split(s, ":")
 	if len(parts) > 2 {
-		return SavingsSpec{}, fmt.Errorf("%s: use <amount> or <amount>:<interval> (examples: 100, 100:1m, 500:1y)", name)
+		return SavingsSpec{}, invalidArg("%s: use <amount> or <amount>:<interval> (examples: 100, 100:1m, 500:1y)", name)
 	}
 	amount, err := ParsePositiveFloat(name, parts[0])
 	if err != nil {
@@ -277,7 +277,7 @@ func ParseWithdrawalSpec(name, raw string) (WithdrawalSpec, error) {
 	s := strings.TrimSpace(raw)
 	parts := strings.SplitN(s, ":", 2)
 	if len(parts) != 2 {
-		return WithdrawalSpec{}, fmt.Errorf("%s: must start with abs: or rel: (examples: abs:1000, abs:1000:1m, rel:4%%, rel:4%%:1m:1y)", name)
+		return WithdrawalSpec{}, invalidArg("%s: must start with abs: or rel: (examples: abs:1000, abs:1000:1m, rel:4%%, rel:4%%:1m:1y)", name)
 	}
 	mode := strings.ToLower(strings.TrimSpace(parts[0]))
 	value := strings.TrimSpace(parts[1])
@@ -287,7 +287,7 @@ func ParseWithdrawalSpec(name, raw string) (WithdrawalSpec, error) {
 	case "rel":
 		return parseRelWithdrawal(name, value)
 	default:
-		return WithdrawalSpec{}, fmt.Errorf("%s: mode must be abs (fixed amount) or rel (percentage of capital), got %q", name, parts[0])
+		return WithdrawalSpec{}, invalidArg("%s: mode must be abs (fixed amount) or rel (percentage of capital), got %q", name, parts[0])
 	}
 }
 
@@ -295,7 +295,7 @@ func parseAbsWithdrawal(name, value string) (WithdrawalSpec, error) {
 	// value is <amount> or <amount>:<interval>
 	parts := strings.Split(value, ":")
 	if len(parts) > 2 {
-		return WithdrawalSpec{}, fmt.Errorf("%s: abs format is abs:<amount> or abs:<amount>:<interval> (examples: abs:1000, abs:1000:1m)", name)
+		return WithdrawalSpec{}, invalidArg("%s: abs format is abs:<amount> or abs:<amount>:<interval> (examples: abs:1000, abs:1000:1m)", name)
 	}
 	amount, err := ParsePositiveFloat(name+" amount", parts[0])
 	if err != nil {
@@ -317,16 +317,16 @@ func parseRelWithdrawal(name, value string) (WithdrawalSpec, error) {
 	// But note: <percent>% alone contains no colon.
 	parts := strings.Split(value, ":")
 	if len(parts) != 1 && len(parts) != 3 {
-		return WithdrawalSpec{}, fmt.Errorf("%s: rel format is rel:<percent>%% or rel:<percent>%%:<withdrawal-interval>:<reference-interval> (examples: rel:4%%, rel:4%%:1m:1y)", name)
+		return WithdrawalSpec{}, invalidArg("%s: rel format is rel:<percent>%% or rel:<percent>%%:<withdrawal-interval>:<reference-interval> (examples: rel:4%%, rel:4%%:1m:1y)", name)
 	}
 	pctStr := strings.TrimSpace(parts[0])
 	if !strings.HasSuffix(pctStr, "%") {
-		return WithdrawalSpec{}, fmt.Errorf("%s: relative withdrawal must include %% (examples: rel:4%%, rel:4%%:1m:1y)", name)
+		return WithdrawalSpec{}, invalidArg("%s: relative withdrawal must include %% (examples: rel:4%%, rel:4%%:1m:1y)", name)
 	}
 	numStr := strings.TrimSuffix(pctStr, "%")
 	pct, err := parseFloat(numStr)
 	if err != nil || pct <= 0 || math.IsNaN(pct) || math.IsInf(pct, 0) {
-		return WithdrawalSpec{}, fmt.Errorf("%s: percentage must be a number greater than 0 (got %q)", name, parts[0])
+		return WithdrawalSpec{}, invalidArg("%s: percentage must be a number greater than 0 (got %q)", name, parts[0])
 	}
 	spec := WithdrawalSpec{
 		Mode:              "rel",
@@ -366,15 +366,15 @@ func ParseStopSpec(name, raw string) (StopSpec, error) {
 	switch kind {
 	case "at-capital":
 		if len(parts) != 2 || strings.TrimSpace(parts[1]) == "" {
-			return StopSpec{}, fmt.Errorf("%s: at-capital needs a target amount (example: at-capital:1000000)", name)
+			return StopSpec{}, invalidArg("%s: at-capital needs a target amount (example: at-capital:1000000)", name)
 		}
 		v, err := parseFloat(parts[1])
 		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
-			return StopSpec{}, fmt.Errorf("%s: the target amount must be a number 0 or greater (got %q)", name, parts[1])
+			return StopSpec{}, invalidArg("%s: the target amount must be a number 0 or greater (got %q)", name, parts[1])
 		}
 		return StopSpec{Kind: "at-capital", Value: v}, nil
 	default:
-		return StopSpec{}, fmt.Errorf("%s: unknown stop rule %q (allowed: none, at-capital:<amount>)", name, parts[0])
+		return StopSpec{}, invalidArg("%s: unknown stop rule %q (allowed: none, at-capital:<amount>)", name, parts[0])
 	}
 }
 
@@ -410,6 +410,6 @@ func ParseFormat(name, raw string) (Format, error) {
 	case "yaml":
 		return FormatYAML, nil
 	default:
-		return "", fmt.Errorf("%s: must be one of table, csv, yaml (got %q)", name, raw)
+		return "", invalidArg("%s: must be one of table, csv, yaml (got %q)", name, raw)
 	}
 }
