@@ -1,12 +1,33 @@
 package simulate
 
 import (
+	"errors"
 	"math"
 )
 
+var (
+	// ErrInvalidDuration indicates that the simulation duration is not valid.
+	ErrInvalidDuration = errors.New("invalid duration")
+	// ErrInvalidInterestRateInterval indicates that the interest interval is not valid.
+	ErrInvalidInterestRateInterval = errors.New("invalid interest rate interval")
+)
+
+type InterestRate = func(int, *CapitalProjectionResult) float64
+type Transaction = func(int, *CapitalProjectionResult) float64
+type StopCriterion = func(*CapitalProjectionResult) bool
+
+// Interest rate helpers 
+
+// FixedInterestRate applies a fixed interest rate over the entire simulation duration.
+func FixedInterestRate(rate float64) InterestRate {
+	return func(int, *CapitalProjectionResult) float64 { return rate }
+}
+
+// Transaction helpers 
+
 // FixedTransaction applies a fixed deposit/withdrawal per transactionInterval.
 func FixedTransaction(transaction float64, transactionInterval int) Transaction {
-	return func(month int, sr *SimulationResult) float64 {
+	return func(month int, sr *CapitalProjectionResult) float64 {
 		if (month+1)%transactionInterval == 0 {
 			return transaction
 		}
@@ -22,7 +43,7 @@ func FixedTransactionWithExponentialGrowth(
 	transactionGrowth float64,
 	transactionGrowthInterval int,
 ) Transaction {
-	return func(month int, sr *SimulationResult) float64 {
+	return func(month int, sr *CapitalProjectionResult) float64 {
 		if (month+1)%transactionInterval != 0 {
 			return 0
 		}
@@ -40,7 +61,7 @@ func VariableTransaction(
 	transactionInterval int,
 	referenceInterval int,
 ) Transaction {
-	return func(month int, sr *SimulationResult) float64 {
+	return func(month int, sr *CapitalProjectionResult) float64 {
 		if (month+1)%transactionInterval != 0 {
 			return 0
 		}
@@ -61,7 +82,7 @@ func VariableTransactionWithExponentialGrowth(
 	transactionGrowth float64,
 	transactionGrowthInterval int,
 ) Transaction {
-	return func(month int, sr *SimulationResult) float64 {
+	return func(month int, sr *CapitalProjectionResult) float64 {
 		if (month+1)%transactionInterval != 0 {
 			return 0
 		}
@@ -72,5 +93,25 @@ func VariableTransactionWithExponentialGrowth(
 		referenceMonth := sr.Months[(month/referenceInterval)*referenceInterval]
 		referenceCapital := referenceMonth.Capital
 		return referenceCapital * transactionFraction * transactionFactor
+	}
+}
+
+// Stop criterion helpers
+
+// NoStop returns a stop criterion that never stops the simulation.
+func NoStop() StopCriterion {
+	return func(_ *CapitalProjectionResult) bool { return false }
+}
+
+// StopGreaterEquals returns a stop criterion that stops once capital reaches endingCapital.
+func StopGreaterEquals(endingCapital float64) StopCriterion {
+	return func(sr *CapitalProjectionResult) bool {
+		return sr.Months[len(sr.Months)-1].Capital >= endingCapital
+	}
+}
+
+func StopLessEquals(endingCapital float64) StopCriterion {
+	return func(sr *CapitalProjectionResult) bool {
+		return sr.Months[len(sr.Months)-1].Capital <= endingCapital
 	}
 }

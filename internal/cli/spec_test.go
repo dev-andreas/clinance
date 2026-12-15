@@ -13,8 +13,8 @@ func sampleTool(name string, args ...ArgSpec) Tool {
 		Summary:     name + " summary",
 		Description: name + " description",
 		Args:        args,
-		Run: func(values map[string]string) (simulate.SimulationResult, Format, error) {
-			return simulate.SimulationResult{}, FormatTable, nil
+		Run: func(values map[string]string) (simulate.CapitalProjectionResult, Format, error) {
+			return simulate.CapitalProjectionResult{}, FormatTable, nil
 		},
 	}
 }

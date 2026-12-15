@@ -1,32 +1,20 @@
 package simulate
 
 import (
-	"errors"
 	"fmt"
 	"math"
 )
 
-var (
-	// ErrInvalidDuration indicates that the simulation duration is not valid.
-	ErrInvalidDuration = errors.New("invalid duration")
-	// ErrInvalidInterestRateInterval indicates that the interest interval is not valid.
-	ErrInvalidInterestRateInterval = errors.New("invalid interest rate interval")
-)
-
-// SimulationMonth is the simulated end state of a month
-type SimulationMonth struct {
+// CapitalProjectionMonth is the simulated end state of a month
+type CapitalProjectionMonth struct {
 	Capital       float64
 	DepositSum    float64
 	WithdrawalSum float64
 }
 
-type SimulationResult struct {
-	Months []SimulationMonth
+type CapitalProjectionResult struct {
+	Months []CapitalProjectionMonth
 }
-
-type InterestRate = func(int, *SimulationResult) float64
-type Transaction = func(int, *SimulationResult) float64
-type StopCriterion = func(*SimulationResult) bool
 
 // Simulate calculates the development of capital over time.
 //
@@ -45,25 +33,25 @@ type StopCriterion = func(*SimulationResult) bool
 // Positive transactions represent deposits.
 // Negative transactions represent withdrawals.
 
-func Simulate(
+func ProjectCapital(
 	startingCapital float64,
 	duration int,
 	transaction Transaction, // deposit / withdrawal per month
 	interestRate InterestRate, // annual effective interest rate
 	interestRateInterval int, // multiple of a month
 	stopCriterion StopCriterion, // criterion to stop at the end of the month
-) (SimulationResult, error) {
+) (CapitalProjectionResult, error) {
 
 	if duration <= 0 {
-		return SimulationResult{}, fmt.Errorf("%w: must be greater than 0", ErrInvalidDuration)
+		return CapitalProjectionResult{}, fmt.Errorf("%w: must be greater than 0", ErrInvalidDuration)
 	}
 
 	if interestRateInterval <= 0 {
-		return SimulationResult{}, fmt.Errorf("%w: must be greater than 0", ErrInvalidInterestRateInterval)
+		return CapitalProjectionResult{}, fmt.Errorf("%w: must be greater than 0", ErrInvalidInterestRateInterval)
 	}
 
-	simulationResult := SimulationResult{
-		Months: []SimulationMonth{
+	simulationResult := CapitalProjectionResult{
+		Months: []CapitalProjectionMonth{
 			{startingCapital, 0, 0},
 		},
 	}
@@ -88,7 +76,7 @@ func Simulate(
 
 			// Convert annual effective interest rate to the
 			// corresponding effective rate for the interval.
-			intervalRate := AnnualToInterval(annualRate, interestRateInterval)
+			intervalRate := annualToInterval(annualRate, interestRateInterval)
 
 			// Interest applies only to capital present at the
 			// beginning of the interval.
@@ -98,7 +86,7 @@ func Simulate(
 			intervalStartingCapital = capital
 		}
 
-		monthEnd := SimulationMonth{
+		monthEnd := CapitalProjectionMonth{
 			Capital:       capital,
 			DepositSum:    depositSum,
 			WithdrawalSum: withdrawalSum,
@@ -117,6 +105,6 @@ func Simulate(
 	return simulationResult, nil
 }
 
-func AnnualToInterval(annualRate float64, interval int) float64 {
+func annualToInterval(annualRate float64, interval int) float64 {
 	return math.Pow(1+annualRate, float64(interval)/12) - 1
 }

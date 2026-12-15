@@ -15,8 +15,8 @@ func assertAlmostEqual(t *testing.T, got, want float64) {
 	}
 }
 
-func constantRate(rate float64) func(int, *SimulationResult) float64 {
-	return func(int, *SimulationResult) float64 { return rate }
+func constantRate(rate float64) func(int, *CapitalProjectionResult) float64 {
+	return func(int, *CapitalProjectionResult) float64 { return rate }
 }
 
 func TestSimulate(t *testing.T) {
@@ -24,8 +24,8 @@ func TestSimulate(t *testing.T) {
 		name                  string
 		startingCapital       float64
 		duration              int
-		interestRate          func(int, *SimulationResult) float64
-		savingsRate           func(int, *SimulationResult) float64
+		interestRate          func(int, *CapitalProjectionResult) float64
+		savingsRate           func(int, *CapitalProjectionResult) float64
 		interestRateInterval  int
 		expectedCapital       []float64
 		expectedDepositSum    float64
@@ -39,7 +39,7 @@ func TestSimulate(t *testing.T) {
 			interestRate:         constantRate(0.12),
 			savingsRate:          constantRate(0),
 			interestRateInterval: 1,
-			expectedCapital:      []float64{1000, 1000 * (1 + AnnualToInterval(0.12, 1))},
+			expectedCapital:      []float64{1000, 1000 * (1 + annualToInterval(0.12, 1))},
 		},
 		{
 			name:                 "quarterly interest paid only at interval end",
@@ -52,7 +52,7 @@ func TestSimulate(t *testing.T) {
 				10000,
 				10000,
 				10000,
-				10000 * (1 + AnnualToInterval(0.12, 3)),
+				10000 * (1 + annualToInterval(0.12, 3)),
 			},
 		},
 		{
@@ -66,7 +66,7 @@ func TestSimulate(t *testing.T) {
 				10000,
 				11000,
 				12000,
-				10000*AnnualToInterval(0.12, 3) + 13000,
+				10000*annualToInterval(0.12, 3) + 13000,
 			},
 			expectedDepositSum: 3000,
 		},
@@ -81,7 +81,7 @@ func TestSimulate(t *testing.T) {
 				10000,
 				9000,
 				8000,
-				10000*AnnualToInterval(0.12, 3) + 7000,
+				10000*annualToInterval(0.12, 3) + 7000,
 			},
 			expectedWithdrawalSum: 3000,
 		},
@@ -96,17 +96,17 @@ func TestSimulate(t *testing.T) {
 				10000,
 				10000,
 				10000,
-				10000 * (1 + AnnualToInterval(0.12, 3)),
-				10000 * (1 + AnnualToInterval(0.12, 3)),
-				10000 * (1 + AnnualToInterval(0.12, 3)),
-				10000 * (1 + AnnualToInterval(0.12, 3)) * (1 + AnnualToInterval(0.12, 3)),
+				10000 * (1 + annualToInterval(0.12, 3)),
+				10000 * (1 + annualToInterval(0.12, 3)),
+				10000 * (1 + annualToInterval(0.12, 3)),
+				10000 * (1 + annualToInterval(0.12, 3)) * (1 + annualToInterval(0.12, 3)),
 			},
 		},
 		{
 			name:            "interest rate varies between intervals",
 			startingCapital: 10000,
 			duration:        6,
-			interestRate: func(month int, sr *SimulationResult) float64 {
+			interestRate: func(month int, sr *CapitalProjectionResult) float64 {
 				if month < 3 {
 					return 0.12
 				}
@@ -118,10 +118,10 @@ func TestSimulate(t *testing.T) {
 				10000,
 				10000,
 				10000,
-				10000 * (1 + AnnualToInterval(0.12, 3)),
-				10000 * (1 + AnnualToInterval(0.12, 3)),
-				10000 * (1 + AnnualToInterval(0.12, 3)),
-				10000 * (1 + AnnualToInterval(0.12, 3)) * (1 + AnnualToInterval(0.06, 3)),
+				10000 * (1 + annualToInterval(0.12, 3)),
+				10000 * (1 + annualToInterval(0.12, 3)),
+				10000 * (1 + annualToInterval(0.12, 3)),
+				10000 * (1 + annualToInterval(0.12, 3)) * (1 + annualToInterval(0.06, 3)),
 			},
 		},
 		{
@@ -129,7 +129,7 @@ func TestSimulate(t *testing.T) {
 			startingCapital: 10000,
 			duration:        3,
 			interestRate:    constantRate(0.12),
-			savingsRate: func(month int, sr *SimulationResult) float64 {
+			savingsRate: func(month int, sr *CapitalProjectionResult) float64 {
 				switch month {
 				case 0:
 					return 1000
@@ -144,7 +144,7 @@ func TestSimulate(t *testing.T) {
 				10000,
 				11000,
 				10500,
-				10000*AnnualToInterval(0.12, 3) + 10700,
+				10000*annualToInterval(0.12, 3) + 10700,
 			},
 			expectedDepositSum:    1200,
 			expectedWithdrawalSum: 500,
@@ -198,13 +198,13 @@ func TestSimulate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := Simulate(
+			result, err := ProjectCapital(
 				tt.startingCapital,
 				tt.duration,
 				tt.savingsRate,
 				tt.interestRate,
 				tt.interestRateInterval,
-				func(*SimulationResult) bool { return false },
+				func(*CapitalProjectionResult) bool { return false },
 			)
 
 			if tt.expectError {
@@ -252,13 +252,13 @@ func TestSimulate(t *testing.T) {
 }
 
 func TestSimulateStopsWhenCriterionIsMet(t *testing.T) {
-	result, err := Simulate(
+	result, err := ProjectCapital(
 		1000,
 		5,
 		constantRate(100),
 		constantRate(0),
 		1,
-		func(sr *SimulationResult) bool { return sr.Months[len(sr.Months)-1].Capital >= 1300 },
+		func(sr *CapitalProjectionResult) bool { return sr.Months[len(sr.Months)-1].Capital >= 1300 },
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

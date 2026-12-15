@@ -28,7 +28,7 @@ type OutputRow struct {
 	TotalInterestEarned  float64 `yaml:"total_interest_earned" json:"total_interest_earned"`
 }
 
-func BuildRows(result simulate.SimulationResult) []OutputRow {
+func BuildRows(result simulate.CapitalProjectionResult) []OutputRow {
 	rows := make([]OutputRow, 0, len(result.Months))
 	totalInterest := 0.0
 	for i, m := range result.Months {
@@ -69,7 +69,7 @@ func formatInt(v int) string {
 }
 
 // Render writes rows in the requested format.
-func Render(w io.Writer, format Format, result simulate.SimulationResult) error {
+func Render(w io.Writer, format Format, result simulate.CapitalProjectionResult) error {
 	rows := BuildRows(result)
 	switch format {
 	case FormatCSV:

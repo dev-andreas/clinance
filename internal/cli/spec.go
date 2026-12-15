@@ -19,7 +19,7 @@ type Tool struct {
 	Summary     string
 	Description string
 	Args        []ArgSpec
-	Run         func(values map[string]string) (simulate.SimulationResult, Format, error)
+	Run         func(values map[string]string) (simulate.CapitalProjectionResult, Format, error)
 }
 
 // ArgSpec describes a single argument in a programmatic, help-friendly way.

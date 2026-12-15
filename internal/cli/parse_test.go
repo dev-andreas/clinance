@@ -192,8 +192,8 @@ func TestParseStopSpecAndBuild(t *testing.T) {
 		t.Fatal("expected error")
 	}
 
-	srHigh := &simulate.SimulationResult{Months: []simulate.SimulationMonth{{Capital: 1500}}}
-	srLow := &simulate.SimulationResult{Months: []simulate.SimulationMonth{{Capital: 500}}}
+	srHigh := &simulate.CapitalProjectionResult{Months: []simulate.CapitalProjectionMonth{{Capital: 1500}}}
+	srLow := &simulate.CapitalProjectionResult{Months: []simulate.CapitalProjectionMonth{{Capital: 500}}}
 	if BuildStopCriterion(none, "up")(srHigh) {
 		t.Fatal("none should not stop")
 	}

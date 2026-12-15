@@ -214,14 +214,14 @@ func looksLikeInterval(s string) bool {
 func BuildInterestRate(spec InterestSpec) simulate.InterestRate {
 	if len(spec.Rates) == 1 {
 		rate := spec.Rates[0]
-		return func(int, *simulate.SimulationResult) float64 { return rate }
+		return func(int, *simulate.CapitalProjectionResult) float64 { return rate }
 	}
 	rates := append([]float64(nil), spec.Rates...)
 	interval := spec.IntervalMonths
 	if interval <= 0 {
 		interval = 1
 	}
-	return func(month int, _ *simulate.SimulationResult) float64 {
+	return func(month int, _ *simulate.CapitalProjectionResult) float64 {
 		idx := month / interval
 		if idx < 0 {
 			idx = 0

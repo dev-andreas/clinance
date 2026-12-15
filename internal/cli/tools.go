@@ -189,22 +189,22 @@ func getArg(values map[string]string, name string) string {
 	return values[name]
 }
 
-func runInvest(values map[string]string) (simulate.SimulationResult, Format, error) {
+func runInvest(values map[string]string) (simulate.CapitalProjectionResult, Format, error) {
 	startingCapital, err := ParsePositiveFloat("starting-capital", getArg(values, "starting-capital"))
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 	durationMonths, err := ParseDurationMonths("duration", getArg(values, "duration"))
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 	interestSpec, err := ParseInterestSpec("interest-rate", getArg(values, "interest-rate"), durationMonths)
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 	savings, err := ParseSavingsSpec("invest", getArg(values, "invest"))
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 
 	increaseRaw := getArg(values, "invest-increase")
@@ -213,7 +213,7 @@ func runInvest(values map[string]string) (simulate.SimulationResult, Format, err
 	}
 	increase, err := ParsePercentSpec("invest-increase", increaseRaw)
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 
 	stopRaw := getArg(values, "stop-at")
@@ -222,7 +222,7 @@ func runInvest(values map[string]string) (simulate.SimulationResult, Format, err
 	}
 	stopSpec, err := ParseStopSpec("stop-at", stopRaw)
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 
 	formatRaw := getArg(values, "format")
@@ -231,7 +231,7 @@ func runInvest(values map[string]string) (simulate.SimulationResult, Format, err
 	}
 	format, err := ParseFormat("format", formatRaw)
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 
 	interestRate := BuildInterestRate(interestSpec)
@@ -250,7 +250,7 @@ func runInvest(values map[string]string) (simulate.SimulationResult, Format, err
 
 	stop := BuildStopCriterion(stopSpec, "up")
 
-	res, err := simulate.Simulate(
+	res, err := simulate.ProjectCapital(
 		startingCapital,
 		durationMonths,
 		tx,
@@ -259,27 +259,27 @@ func runInvest(values map[string]string) (simulate.SimulationResult, Format, err
 		stop,
 	)
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 	return res, format, nil
 }
 
-func runWithdraw(values map[string]string) (simulate.SimulationResult, Format, error) {
+func runWithdraw(values map[string]string) (simulate.CapitalProjectionResult, Format, error) {
 	startingCapital, err := ParsePositiveFloat("starting-capital", getArg(values, "starting-capital"))
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 	durationMonths, err := ParseDurationMonths("duration", getArg(values, "duration"))
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 	interestSpec, err := ParseInterestSpec("interest-rate", getArg(values, "interest-rate"), durationMonths)
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 	wd, err := ParseWithdrawalSpec("withdrawal", getArg(values, "withdrawal"))
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 
 	increaseRaw := getArg(values, "withdrawal-increase")
@@ -288,7 +288,7 @@ func runWithdraw(values map[string]string) (simulate.SimulationResult, Format, e
 	}
 	increase, err := ParsePercentSpec("withdrawal-increase", increaseRaw)
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 
 	stopRaw := getArg(values, "stop-at")
@@ -297,7 +297,7 @@ func runWithdraw(values map[string]string) (simulate.SimulationResult, Format, e
 	}
 	stopSpec, err := ParseStopSpec("stop-at", stopRaw)
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 
 	formatRaw := getArg(values, "format")
@@ -306,7 +306,7 @@ func runWithdraw(values map[string]string) (simulate.SimulationResult, Format, e
 	}
 	format, err := ParseFormat("format", formatRaw)
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 
 	interestRate := BuildInterestRate(interestSpec)
@@ -338,12 +338,12 @@ func runWithdraw(values map[string]string) (simulate.SimulationResult, Format, e
 			growthInterval,
 		)
 	default:
-		return simulate.SimulationResult{}, "", invalidArg("withdrawal: unsupported mode %q", wd.Mode)
+		return simulate.CapitalProjectionResult{}, "", invalidArg("withdrawal: unsupported mode %q", wd.Mode)
 	}
 
 	stop := BuildStopCriterion(stopSpec, "down")
 
-	res, err := simulate.Simulate(
+	res, err := simulate.ProjectCapital(
 		startingCapital,
 		durationMonths,
 		tx,
@@ -352,7 +352,7 @@ func runWithdraw(values map[string]string) (simulate.SimulationResult, Format, e
 		stop,
 	)
 	if err != nil {
-		return simulate.SimulationResult{}, "", err
+		return simulate.CapitalProjectionResult{}, "", err
 	}
 	return res, format, nil
 }

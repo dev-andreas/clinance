@@ -2,18 +2,222 @@ package simulate
 
 import "testing"
 
-func simulationResultWithCapitals(capitals ...float64) *SimulationResult {
-	months := make([]SimulationMonth, len(capitals))
-	for i, capital := range capitals {
-		months[i] = SimulationMonth{Capital: capital}
+func TestFixedInterestRateReturnsRateForEveryMonth(t *testing.T) {
+	const rate = 0.0375
+
+	interestRate := FixedInterestRate(rate)
+	sr := &CapitalProjectionResult{}
+
+	for _, month := range []int{0, 1, 11, 12, 120} {
+		if got := interestRate(month, sr); got != rate {
+			t.Errorf("month %d: got %v, want %v", month, got, rate)
+		}
 	}
-	return &SimulationResult{Months: months}
+}
+
+func TestFixedInterestRateWithSimulation(t *testing.T) {
+	result, err := ProjectCapital(
+		1000,
+		12,
+		FixedTransaction(0, 1),
+		FixedInterestRate(0.06),
+		12,
+		NoStop(),
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(result.Months) != 13 {
+		t.Fatalf("got %d months, want 13", len(result.Months))
+	}
+
+	assertAlmostEqual(t, result.Months[12].Capital, 1060)
+}
+
+func TestNoStop(t *testing.T) {
+	stop := NoStop()
+
+	tests := []struct {
+		name string
+		sr   CapitalProjectionResult
+	}{
+		{name: "empty result"},
+		{name: "zero capital", sr: CapitalProjectionResult{Months: []CapitalProjectionMonth{{Capital: 0}}}},
+		{name: "large capital", sr: CapitalProjectionResult{Months: []CapitalProjectionMonth{{Capital: 1e12}}}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if stop(&tt.sr) {
+				t.Error("expected the simulation not to stop")
+			}
+		})
+	}
+}
+
+func TestStopGreaterEquals(t *testing.T) {
+	tests := []struct {
+		name          string
+		capital       float64
+		endingCapital float64
+		want          bool
+	}{
+		{
+			name:          "below target",
+			capital:       999.99,
+			endingCapital: 1000,
+			want:          false,
+		},
+		{
+			name:          "at target",
+			capital:       1000,
+			endingCapital: 1000,
+			want:          true,
+		},
+		{
+			name:          "above target",
+			capital:       1000.01,
+			endingCapital: 1000,
+			want:          true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sr := &CapitalProjectionResult{
+				Months: []CapitalProjectionMonth{{Capital: tt.capital}},
+			}
+
+			if got := StopGreaterEquals(tt.endingCapital)(sr); got != tt.want {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestStopGreaterEuqalsUsesMostRecentMonth(t *testing.T) {
+	sr := &CapitalProjectionResult{
+		Months: []CapitalProjectionMonth{
+			{Capital: 2000},
+			{Capital: 900},
+		},
+	}
+
+	if StopGreaterEquals(1000)(sr) {
+		t.Error("expected the criterion to use the last month")
+	}
+}
+
+func TestStopGreaterEqualsStopsSimulation(t *testing.T) {
+	result, err := ProjectCapital(
+		1000,
+		12,
+		FixedTransaction(100, 1),
+		FixedInterestRate(0),
+		1,
+		StopGreaterEquals(1300),
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Starting capital plus three deposits of 100 reach the target.
+	if len(result.Months) != 4 {
+		t.Fatalf("got %d months, want 4", len(result.Months))
+	}
+
+	lastMonth := result.Months[len(result.Months)-1]
+	assertAlmostEqual(t, lastMonth.Capital, 1300)
+}
+
+func TestStopLessEquals(t *testing.T) {
+	tests := []struct {
+		name          string
+		capital       float64
+		endingCapital float64
+		want          bool
+	}{
+		{
+			name:          "above target",
+			capital:       1000.01,
+			endingCapital: 1000,
+			want:          false,
+		},
+		{
+			name:          "at target",
+			capital:       1000,
+			endingCapital: 1000,
+			want:          true,
+		},
+		{
+			name:          "below target",
+			capital:       999.99,
+			endingCapital: 1000,
+			want:          true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sr := &CapitalProjectionResult{
+				Months: []CapitalProjectionMonth{{Capital: tt.capital}},
+			}
+
+			if got := StopLessEquals(tt.endingCapital)(sr); got != tt.want {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestStopLessEqualsUsesMostRecentMonth(t *testing.T) {
+	sr := &CapitalProjectionResult{
+		Months: []CapitalProjectionMonth{
+			{Capital: 800},
+			{Capital: 1100},
+		},
+	}
+
+	if StopLessEquals(1000)(sr) {
+		t.Error("expected the criterion to use the last month")
+	}
+}
+
+func TestStopLessEqualsStopsSimulation(t *testing.T) {
+	result, err := ProjectCapital(
+		1000,
+		12,
+		FixedTransaction(-100, 1),
+		FixedInterestRate(0),
+		1,
+		StopLessEquals(700),
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Starting capital minus three withdrawals of 100 reach the target.
+	if len(result.Months) != 4 {
+		t.Fatalf("got %d months, want 4", len(result.Months))
+	}
+
+	lastMonth := result.Months[len(result.Months)-1]
+	assertAlmostEqual(t, lastMonth.Capital, 700)
+}
+
+func simulationResultWithCapitals(capitals ...float64) *CapitalProjectionResult {
+	months := make([]CapitalProjectionMonth, len(capitals))
+	for i, capital := range capitals {
+		months[i] = CapitalProjectionMonth{Capital: capital}
+	}
+	return &CapitalProjectionResult{Months: months}
 }
 
 func assertTransactionAmounts(
 	t *testing.T,
 	transaction Transaction,
-	sr *SimulationResult,
+	sr *CapitalProjectionResult,
 	want []float64,
 ) {
 	t.Helper()
@@ -34,7 +238,7 @@ func assertSimulation(
 ) {
 	t.Helper()
 
-	result, err := Simulate(
+	result, err := ProjectCapital(
 		startingCapital,
 		duration,
 		transaction,
@@ -99,7 +303,7 @@ func TestFixedTransaction(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			transaction := FixedTransaction(tt.transaction, tt.transactionInterval)
-			assertTransactionAmounts(t, transaction, &SimulationResult{}, tt.want)
+			assertTransactionAmounts(t, transaction, &CapitalProjectionResult{}, tt.want)
 		})
 	}
 }
@@ -201,7 +405,7 @@ func TestFixedTransactionWithExponentialGrowth(t *testing.T) {
 				tt.transactionGrowth,
 				tt.transactionGrowthInterval,
 			)
-			assertTransactionAmounts(t, transaction, &SimulationResult{}, tt.want)
+			assertTransactionAmounts(t, transaction, &CapitalProjectionResult{}, tt.want)
 		})
 	}
 }
