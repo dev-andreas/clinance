@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dev-andreas/clinance/internal/simulate"
+	"github.com/dev-andreas/clinance/internal/simulation"
 )
 
-func stubTool(name string, run func(map[string]string) (simulate.CapitalProjectionResult, Format, error)) Tool {
+func stubTool(name string, run func(map[string]string) (simulation.CapitalProjectionResult, Format, error)) Tool {
 	return Tool{
 		Name:        name,
 		Summary:     "Stub tool summary.",
@@ -77,9 +77,9 @@ func TestRunWithRegistryToolHelpFlag(t *testing.T) {
 
 func TestRunWithRegistryMissingRequiredArg(t *testing.T) {
 	called := false
-	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulate.CapitalProjectionResult, Format, error) {
+	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulation.CapitalProjectionResult, Format, error) {
 		called = true
-		return simulate.CapitalProjectionResult{}, FormatTable, nil
+		return simulation.CapitalProjectionResult{}, FormatTable, nil
 	}))
 	var out, err bytes.Buffer
 	code := runWithRegistry(reg, []string{"demo"}, &out, &err)
@@ -95,14 +95,14 @@ func TestRunWithRegistryMissingRequiredArg(t *testing.T) {
 }
 
 func TestRunWithRegistryExecutesToolAndRenders(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", func(values map[string]string) (simulate.CapitalProjectionResult, Format, error) {
+	reg := NewRegistry(stubTool("demo", func(values map[string]string) (simulation.CapitalProjectionResult, Format, error) {
 		if values["required"] != "abc" {
 			t.Fatalf("unexpected required value: %v", values)
 		}
 		if _, ok := values["optional"]; ok {
 			t.Fatalf("optional should be absent when not provided: %v", values)
 		}
-		return simulate.CapitalProjectionResult{Months: []simulate.CapitalProjectionMonth{{Capital: 42}}}, FormatCSV, nil
+		return simulation.CapitalProjectionResult{Months: []simulation.CapitalProjectionMonth{{Capital: 42}}}, FormatCSV, nil
 	}))
 
 	var out, err bytes.Buffer
@@ -117,8 +117,8 @@ func TestRunWithRegistryExecutesToolAndRenders(t *testing.T) {
 }
 
 func TestRunWithRegistryToolError(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulate.CapitalProjectionResult, Format, error) {
-		return simulate.CapitalProjectionResult{}, "", errors.New("boom")
+	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulation.CapitalProjectionResult, Format, error) {
+		return simulation.CapitalProjectionResult{}, "", errors.New("boom")
 	}))
 	var out, errBuf bytes.Buffer
 	code := runWithRegistry(reg, []string{"demo", "--required", "x"}, &out, &errBuf)
@@ -131,8 +131,8 @@ func TestRunWithRegistryToolError(t *testing.T) {
 }
 
 func TestRunWithRegistryMapsSimulationDomainError(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulate.CapitalProjectionResult, Format, error) {
-		return simulate.CapitalProjectionResult{}, "", simulate.ErrInvalidDuration
+	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulation.CapitalProjectionResult, Format, error) {
+		return simulation.CapitalProjectionResult{}, "", simulation.ErrInvalidDuration
 	}))
 	var out, errBuf bytes.Buffer
 	code := runWithRegistry(reg, []string{"demo", "--required", "x"}, &out, &errBuf)
@@ -140,7 +140,7 @@ func TestRunWithRegistryMapsSimulationDomainError(t *testing.T) {
 		t.Fatalf("expected code 1, got %d", code)
 	}
 	stderr := errBuf.String()
-	if strings.Contains(stderr, "duration must be greater than 0") || strings.Contains(strings.ToLower(stderr), "simulate") {
+	if strings.Contains(stderr, "duration must be greater than 0") || strings.Contains(strings.ToLower(stderr), "simulation") {
 		t.Fatalf("simulation-domain details leaked to stderr: %q", stderr)
 	}
 	if !strings.Contains(stderr, "duration is not valid") {
@@ -149,8 +149,8 @@ func TestRunWithRegistryMapsSimulationDomainError(t *testing.T) {
 }
 
 func TestRunWithRegistryUnknownFlag(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulate.CapitalProjectionResult, Format, error) {
-		return simulate.CapitalProjectionResult{}, FormatTable, nil
+	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulation.CapitalProjectionResult, Format, error) {
+		return simulation.CapitalProjectionResult{}, FormatTable, nil
 	}))
 	var out, err bytes.Buffer
 	code := runWithRegistry(reg, []string{"demo", "--nope", "x"}, &out, &err)

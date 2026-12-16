@@ -11,7 +11,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/dev-andreas/clinance/internal/simulate"
+	"github.com/dev-andreas/clinance/internal/simulation"
 )
 
 // OutputRow is a user-facing row for one simulated month (one SimulationMonth).
@@ -28,7 +28,7 @@ type OutputRow struct {
 	TotalInterestEarned  float64 `yaml:"total_interest_earned" json:"total_interest_earned"`
 }
 
-func BuildRows(result simulate.CapitalProjectionResult) []OutputRow {
+func BuildRows(result simulation.CapitalProjectionResult) []OutputRow {
 	rows := make([]OutputRow, 0, len(result.Months))
 	totalInterest := 0.0
 	for i, m := range result.Months {
@@ -69,7 +69,7 @@ func formatInt(v int) string {
 }
 
 // Render writes rows in the requested format.
-func Render(w io.Writer, format Format, result simulate.CapitalProjectionResult) error {
+func Render(w io.Writer, format Format, result simulation.CapitalProjectionResult) error {
 	rows := BuildRows(result)
 	switch format {
 	case FormatCSV:

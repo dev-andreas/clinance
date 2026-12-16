@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/dev-andreas/clinance/internal/simulate"
+	"github.com/dev-andreas/clinance/internal/simulation"
 )
 
 var (
@@ -33,9 +33,9 @@ func userFacingError(err error) string {
 	}
 
 	switch {
-	case errors.Is(err, simulate.ErrInvalidDuration):
+	case errors.Is(err, simulation.ErrInvalidDuration):
 		return "duration is not valid. Use a whole number greater than 0 followed by m (months) or y (years), for example 10y or 120m."
-	case errors.Is(err, simulate.ErrInvalidInterestRateInterval):
+	case errors.Is(err, simulation.ErrInvalidInterestRateInterval):
 		return "interest-rate interval is not valid. Use a whole number greater than 0 followed by m (months) or y (years), for example 1m or 1y."
 	case errors.Is(err, ErrInvalidArgument):
 		return strings.TrimPrefix(err.Error(), ErrInvalidArgument.Error()+": ")

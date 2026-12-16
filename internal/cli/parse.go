@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dev-andreas/clinance/internal/simulate"
+	"github.com/dev-andreas/clinance/internal/simulation"
 )
 
 // ParsePositiveFloat parses a decimal number that must be greater than 0.
@@ -211,17 +211,17 @@ func looksLikeInterval(s string) bool {
 // BuildInterestRate builds an InterestRate function from a spec.
 // For a single rate it returns that rate always. For a list, it picks the rate
 // based on which interest interval the month falls into (clamped to last rate).
-func BuildInterestRate(spec InterestSpec) simulate.InterestRate {
+func BuildInterestRate(spec InterestSpec) simulation.InterestRate {
 	if len(spec.Rates) == 1 {
 		rate := spec.Rates[0]
-		return func(int, *simulate.CapitalProjectionResult) float64 { return rate }
+		return func(int, *simulation.CapitalProjectionResult) float64 { return rate }
 	}
 	rates := append([]float64(nil), spec.Rates...)
 	interval := spec.IntervalMonths
 	if interval <= 0 {
 		interval = 1
 	}
-	return func(month int, _ *simulate.CapitalProjectionResult) float64 {
+	return func(month int, _ *simulation.CapitalProjectionResult) float64 {
 		idx := month / interval
 		if idx < 0 {
 			idx = 0
@@ -380,15 +380,15 @@ func ParseStopSpec(name, raw string) (StopSpec, error) {
 
 // BuildStopCriterion builds the engine stop criterion for a tool.
 // direction: "up" means stop when capital >= target (invest), "down" means <= (withdraw).
-func BuildStopCriterion(spec StopSpec, direction string) simulate.StopCriterion {
+func BuildStopCriterion(spec StopSpec, direction string) simulation.StopCriterion {
 	switch spec.Kind {
 	case "capital":
 		if direction == "down" {
-			return simulate.StopLessEquals(spec.Value)
+			return simulation.StopLessEquals(spec.Value)
 		}
-		return simulate.StopGreaterEquals(spec.Value)
+		return simulation.StopGreaterEquals(spec.Value)
 	default:
-		return simulate.NoStop()
+		return simulation.NoStop()
 	}
 }
 

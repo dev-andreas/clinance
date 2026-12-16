@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dev-andreas/clinance/internal/simulate"
+	"github.com/dev-andreas/clinance/internal/simulation"
 )
 
 func TestBuildRows(t *testing.T) {
-	result := simulate.CapitalProjectionResult{
-		Months: []simulate.CapitalProjectionMonth{
+	result := simulation.CapitalProjectionResult{
+		Months: []simulation.CapitalProjectionMonth{
 			{Capital: 1000, DepositSum: 0, WithdrawalSum: 0},
 			{Capital: 1100, DepositSum: 100, WithdrawalSum: 0}, // +100 deposit
 			{Capital: 1210, DepositSum: 200, WithdrawalSum: 0}, // +100 deposit +10 interest
@@ -55,7 +55,7 @@ func TestBuildRows(t *testing.T) {
 }
 
 func TestRenderCSV(t *testing.T) {
-	result := simulate.CapitalProjectionResult{Months: []simulate.CapitalProjectionMonth{{Capital: 1000}, {Capital: 1105, DepositSum: 100}}}
+	result := simulation.CapitalProjectionResult{Months: []simulation.CapitalProjectionMonth{{Capital: 1000}, {Capital: 1105, DepositSum: 100}}}
 	var buf bytes.Buffer
 	if err := Render(&buf, FormatCSV, result); err != nil {
 		t.Fatalf("render error: %v", err)
@@ -81,7 +81,7 @@ func TestRenderCSV(t *testing.T) {
 }
 
 func TestRenderTable(t *testing.T) {
-	result := simulate.CapitalProjectionResult{Months: []simulate.CapitalProjectionMonth{{Capital: 1000}, {Capital: 900, WithdrawalSum: 100}}}
+	result := simulation.CapitalProjectionResult{Months: []simulation.CapitalProjectionMonth{{Capital: 1000}, {Capital: 900, WithdrawalSum: 100}}}
 	var buf bytes.Buffer
 	if err := Render(&buf, FormatTable, result); err != nil {
 		t.Fatalf("render error: %v", err)
@@ -95,7 +95,7 @@ func TestRenderTable(t *testing.T) {
 }
 
 func TestRenderYAML(t *testing.T) {
-	result := simulate.CapitalProjectionResult{Months: []simulate.CapitalProjectionMonth{{Capital: 1000}, {Capital: 1100, DepositSum: 100}}}
+	result := simulation.CapitalProjectionResult{Months: []simulation.CapitalProjectionMonth{{Capital: 1000}, {Capital: 1100, DepositSum: 100}}}
 	var buf bytes.Buffer
 	if err := Render(&buf, FormatYAML, result); err != nil {
 		t.Fatalf("render error: %v", err)

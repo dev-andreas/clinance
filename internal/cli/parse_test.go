@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dev-andreas/clinance/internal/simulate"
+	"github.com/dev-andreas/clinance/internal/simulation"
 )
 
 func almostEqual(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
@@ -192,8 +192,8 @@ func TestParseStopSpecAndBuild(t *testing.T) {
 		t.Fatal("expected error")
 	}
 
-	srHigh := &simulate.CapitalProjectionResult{Months: []simulate.CapitalProjectionMonth{{Capital: 1500}}}
-	srLow := &simulate.CapitalProjectionResult{Months: []simulate.CapitalProjectionMonth{{Capital: 500}}}
+	srHigh := &simulation.CapitalProjectionResult{Months: []simulation.CapitalProjectionMonth{{Capital: 1500}}}
+	srLow := &simulation.CapitalProjectionResult{Months: []simulation.CapitalProjectionMonth{{Capital: 500}}}
 	if BuildStopCriterion(none, "up")(srHigh) {
 		t.Fatal("none should not stop")
 	}

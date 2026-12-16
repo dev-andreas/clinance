@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dev-andreas/clinance/internal/simulate"
+	"github.com/dev-andreas/clinance/internal/simulation"
 )
 
 func sampleTool(name string, args ...ArgSpec) Tool {
@@ -13,8 +13,8 @@ func sampleTool(name string, args ...ArgSpec) Tool {
 		Summary:     name + " summary",
 		Description: name + " description",
 		Args:        args,
-		Run: func(values map[string]string) (simulate.CapitalProjectionResult, Format, error) {
-			return simulate.CapitalProjectionResult{}, FormatTable, nil
+		Run: func(values map[string]string) (simulation.CapitalProjectionResult, Format, error) {
+			return simulation.CapitalProjectionResult{}, FormatTable, nil
 		},
 	}
 }
