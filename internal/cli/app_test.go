@@ -2,162 +2,264 @@ package cli
 
 import (
 	"bytes"
-	"errors"
 	"strings"
 	"testing"
-
-	"github.com/dev-andreas/clinance/internal/simulation"
 )
 
-func stubTool(name string, run func(map[string]string) (simulation.CapitalProjectionResult, Format, error)) Tool {
-	return Tool{
-		Name:        name,
-		Summary:     "Stub tool summary.",
-		Description: "Stub tool description.",
-		Args: []ArgSpec{
-			{Name: "required", DisplayName: "Required", Description: "required arg", Required: true, FormatOptions: []FormatOption{{Form: "<v>", Meaning: "value"}}},
-			{Name: "optional", DisplayName: "Optional", Description: "optional arg", Required: false, Default: "dflt", FormatOptions: []FormatOption{{Form: "<v>", Meaning: "value"}}},
+func runCLI(args ...string) (code int, stdout, stderr string) {
+	var out, errOut bytes.Buffer
+	code = Run(args, &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+func TestRunToolList(t *testing.T) {
+	variants := [][]string{
+		{},
+		{"help"},
+		{"list"},
+		{"-h"},
+		{"--help"},
+	}
+
+	for _, args := range variants {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			code, out, errOut := runCLI(args...)
+			if code != 0 {
+				t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
+			}
+			for _, want := range []string{"Available tools:", "invest", "withdraw"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("output does not contain %q:\n%s", want, out)
+				}
+			}
+		})
+	}
+}
+
+func TestRunToolHelp(t *testing.T) {
+	tests := []struct {
+		args     []string
+		contains string
+	}{
+		{args: []string{"help", "invest"}, contains: "Tool: invest"},
+		{args: []string{"invest", "-h"}, contains: "Tool: invest"},
+		{args: []string{"help", "withdraw"}, contains: "Tool: withdraw"},
+		{args: []string{"withdraw", "--help"}, contains: "Tool: withdraw"},
+	}
+
+	for _, tt := range tests {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			code, out, errOut := runCLI(tt.args...)
+			if code != 0 {
+				t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
+			}
+			if !strings.Contains(out, tt.contains) {
+				t.Errorf("output does not contain %q:\n%s", tt.contains, out)
+			}
+		})
+	}
+}
+
+func TestRunUsageErrors(t *testing.T) {
+	tests := []struct {
+		name       string
+		args       []string
+		wantStderr string
+		wantHelp   string
+	}{
+		{
+			name:       "help with too many tool names",
+			args:       []string{"help", "invest", "extra"},
+			wantStderr: "at most one tool name",
+			wantHelp:   "Available tools:",
 		},
-		Run: run,
+		{
+			name:       "help with unknown tool",
+			args:       []string{"help", "bogus"},
+			wantStderr: "unknown tool",
+			wantHelp:   "Available tools:",
+		},
+		{
+			name:       "unknown command",
+			args:       []string{"bogus"},
+			wantStderr: "unexpected argument",
+			wantHelp:   "Available tools:",
+		},
+		{
+			name:       "missing required flags",
+			args:       []string{"invest"},
+			wantStderr: "missing required flag",
+			wantHelp:   "Tool: invest",
+		},
+		{
+			name: "invalid argument value",
+			args: []string{
+				"invest",
+				"--starting-capital", "abc",
+				"--duration", "1y",
+				"--interest-rate", "5%",
+				"--contribution", "100",
+			},
+			wantStderr: "--starting-capital",
+			wantHelp:   "Tool: invest",
+		},
+		{
+			name: "positional argument rejected",
+			args: []string{
+				"invest",
+				"--starting-capital", "1000",
+				"--duration", "1y",
+				"--interest-rate", "5%",
+				"--contribution", "100",
+				"extra",
+			},
+			wantStderr: "unexpected argument",
+			wantHelp:   "Tool: invest",
+		},
+		{
+			name: "unknown flag",
+			args: []string{
+				"invest",
+				"--bogus", "1",
+			},
+			wantStderr: "flag provided but not defined",
+			wantHelp:   "Tool: invest",
+		},
+		{
+			name: "invalid duration",
+			args: []string{
+				"withdraw",
+				"--starting-capital", "1000",
+				"--duration", "0y",
+				"--interest-rate", "3%",
+				"--withdrawal", "abs:100",
+			},
+			wantStderr: "--duration",
+			wantHelp:   "Tool: withdraw",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, _, errOut := runCLI(tt.args...)
+			if code != 2 {
+				t.Fatalf("exit code = %d, want 2 (stderr: %s)", code, errOut)
+			}
+			if !strings.Contains(errOut, tt.wantStderr) {
+				t.Errorf("stderr does not contain %q:\n%s", tt.wantStderr, errOut)
+			}
+			if !strings.Contains(errOut, tt.wantHelp) {
+				t.Errorf("stderr does not contain %q:\n%s", tt.wantHelp, errOut)
+			}
+		})
 	}
 }
 
-func TestRunWithRegistryNoArgsShowsToolList(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", nil))
-	var out, err bytes.Buffer
-	code := runWithRegistry(reg, nil, &out, &err)
+func TestRunInvestCSV(t *testing.T) {
+	code, out, errOut := runCLI(
+		"invest",
+		"--starting-capital", "1000",
+		"--duration", "1y",
+		"--interest-rate", "5%",
+		"--contribution", "100",
+		"--format", "csv",
+	)
 	if code != 0 {
-		t.Fatalf("expected exit code 0, got %d stderr=%s", code, err.String())
+		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
 	}
-	if !strings.Contains(out.String(), "Available tools:") || !strings.Contains(out.String(), "demo") {
-		t.Fatalf("unexpected output:\n%s", out.String())
+
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 14 {
+		t.Fatalf("got %d lines, want 14", len(lines))
+	}
+	if lines[0] != "month,capital,deposits,withdrawals" {
+		t.Errorf("header = %q", lines[0])
+	}
+	if lines[1] != "0,1000.00,0.00,0.00" {
+		t.Errorf("first row = %q", lines[1])
+	}
+	if lines[2] != "1,1100.00,100.00,0.00" {
+		t.Errorf("second row = %q", lines[2])
 	}
 }
 
-func TestRunWithRegistryHelpRoutes(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", nil))
-
-	var out, err bytes.Buffer
-	code := runWithRegistry(reg, []string{"help"}, &out, &err)
-	if code != 0 || !strings.Contains(out.String(), "Available tools:") {
-		t.Fatalf("help list failed: code=%d out=%s err=%s", code, out.String(), err.String())
-	}
-
-	out.Reset()
-	err.Reset()
-	code = runWithRegistry(reg, []string{"help", "demo"}, &out, &err)
-	if code != 0 || !strings.Contains(out.String(), "Tool: demo") {
-		t.Fatalf("help tool failed: code=%d out=%s err=%s", code, out.String(), err.String())
-	}
-}
-
-func TestRunWithRegistryUnknownTool(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", nil))
-	var out, err bytes.Buffer
-	code := runWithRegistry(reg, []string{"nope"}, &out, &err)
-	if code != 2 {
-		t.Fatalf("expected code 2, got %d", code)
-	}
-	if !strings.Contains(err.String(), "unknown tool") {
-		t.Fatalf("unexpected stderr:\n%s", err.String())
-	}
-}
-
-func TestRunWithRegistryToolHelpFlag(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", nil))
-	var out, err bytes.Buffer
-	code := runWithRegistry(reg, []string{"demo", "-h"}, &out, &err)
+func TestRunInvestStopAt(t *testing.T) {
+	code, out, errOut := runCLI(
+		"invest",
+		"--starting-capital", "1000",
+		"--duration", "1y",
+		"--interest-rate", "0%",
+		"--contribution", "100",
+		"--stop-at", "capital:1300",
+		"--format", "csv",
+	)
 	if code != 0 {
-		t.Fatalf("expected code 0, got %d stderr=%s", code, err.String())
+		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
 	}
-	if !strings.Contains(out.String(), "Tool: demo") || !strings.Contains(out.String(), "Required arguments:") {
-		t.Fatalf("unexpected help output:\n%s", out.String())
+
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 5 {
+		t.Fatalf("got %d lines, want 5:\n%s", len(lines), out)
+	}
+	if lines[4] != "3,1300.00,300.00,0.00" {
+		t.Errorf("last row = %q", lines[4])
 	}
 }
 
-func TestRunWithRegistryMissingRequiredArg(t *testing.T) {
-	called := false
-	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulation.CapitalProjectionResult, Format, error) {
-		called = true
-		return simulation.CapitalProjectionResult{}, FormatTable, nil
-	}))
-	var out, err bytes.Buffer
-	code := runWithRegistry(reg, []string{"demo"}, &out, &err)
-	if code != 2 {
-		t.Fatalf("expected code 2, got %d", code)
-	}
-	if called {
-		t.Fatal("tool should not run when required args are missing")
-	}
-	if !strings.Contains(err.String(), "missing required argument(s): --required") {
-		t.Fatalf("unexpected stderr:\n%s", err.String())
-	}
-}
-
-func TestRunWithRegistryExecutesToolAndRenders(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", func(values map[string]string) (simulation.CapitalProjectionResult, Format, error) {
-		if values["required"] != "abc" {
-			t.Fatalf("unexpected required value: %v", values)
-		}
-		if _, ok := values["optional"]; ok {
-			t.Fatalf("optional should be absent when not provided: %v", values)
-		}
-		return simulation.CapitalProjectionResult{Months: []simulation.CapitalProjectionMonth{{Capital: 42}}}, FormatCSV, nil
-	}))
-
-	var out, err bytes.Buffer
-	code := runWithRegistry(reg, []string{"demo", "--required", "abc"}, &out, &err)
+func TestRunWithdrawRelativePaidMonthly(t *testing.T) {
+	code, out, errOut := runCLI(
+		"withdraw",
+		"--starting-capital", "100000",
+		"--duration", "1m",
+		"--interest-rate", "0%",
+		"--withdrawal", "rel:4%",
+		"--format", "csv",
+	)
 	if code != 0 {
-		t.Fatalf("expected code 0, got %d stderr=%s", code, err.String())
+		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
 	}
-	// Output rendering is handled by output.go; here we only verify dispatch produced output.
-	if strings.TrimSpace(out.String()) == "" {
-		t.Fatalf("expected output, got empty stdout")
+
+	if !strings.Contains(out, "1,99666.67,0.00,333.33") {
+		t.Errorf("expected 4%% per year paid monthly, got:\n%s", out)
 	}
 }
 
-func TestRunWithRegistryToolError(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulation.CapitalProjectionResult, Format, error) {
-		return simulation.CapitalProjectionResult{}, "", errors.New("boom")
-	}))
-	var out, errBuf bytes.Buffer
-	code := runWithRegistry(reg, []string{"demo", "--required", "x"}, &out, &errBuf)
-	if code != 1 {
-		t.Fatalf("expected code 1, got %d", code)
+func TestRunWithdrawStopAtZero(t *testing.T) {
+	code, out, errOut := runCLI(
+		"withdraw",
+		"--starting-capital", "100",
+		"--duration", "1y",
+		"--interest-rate", "0%",
+		"--withdrawal", "abs:100",
+		"--stop-at", "capital:0",
+		"--format", "csv",
+	)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
 	}
-	if strings.TrimSpace(errBuf.String()) != "Error: the calculation could not be completed." {
-		t.Fatalf("unexpected stderr: %q", errBuf.String())
+
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("got %d lines, want 3:\n%s", len(lines), out)
+	}
+	if lines[2] != "1,0.00,0.00,100.00" {
+		t.Errorf("last row = %q", lines[2])
 	}
 }
 
-func TestRunWithRegistryMapsSimulationDomainError(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulation.CapitalProjectionResult, Format, error) {
-		return simulation.CapitalProjectionResult{}, "", simulation.ErrInvalidDuration
-	}))
-	var out, errBuf bytes.Buffer
-	code := runWithRegistry(reg, []string{"demo", "--required", "x"}, &out, &errBuf)
-	if code != 1 {
-		t.Fatalf("expected code 1, got %d", code)
+func TestRunWithdrawYAML(t *testing.T) {
+	code, out, errOut := runCLI(
+		"withdraw",
+		"--starting-capital", "1000",
+		"--duration", "6m",
+		"--interest-rate", "3%",
+		"--withdrawal", "abs:100:1m",
+		"--format", "yaml",
+	)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
 	}
-	stderr := errBuf.String()
-	if strings.Contains(stderr, "duration must be greater than 0") || strings.Contains(strings.ToLower(stderr), "simulation") {
-		t.Fatalf("simulation-domain details leaked to stderr: %q", stderr)
-	}
-	if !strings.Contains(stderr, "duration is not valid") {
-		t.Fatalf("expected user-facing duration message, got: %q", stderr)
-	}
-}
-
-func TestRunWithRegistryUnknownFlag(t *testing.T) {
-	reg := NewRegistry(stubTool("demo", func(map[string]string) (simulation.CapitalProjectionResult, Format, error) {
-		return simulation.CapitalProjectionResult{}, FormatTable, nil
-	}))
-	var out, err bytes.Buffer
-	code := runWithRegistry(reg, []string{"demo", "--nope", "x"}, &out, &err)
-	if code != 2 {
-		t.Fatalf("expected code 2, got %d", code)
-	}
-	if !strings.Contains(err.String(), "unknown argument") {
-		t.Fatalf("unexpected stderr:\n%s", err.String())
+	if !strings.HasPrefix(out, "months:\n  - month: 0\n") {
+		t.Errorf("unexpected YAML output:\n%s", out)
 	}
 }

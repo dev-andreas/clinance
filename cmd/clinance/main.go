@@ -1,7 +1,4 @@
 // Command clinance is the command-line entrypoint for the clinance toolbox.
-//
-// This file wires OS arguments/stdin/stdout to the internal/cli package and
-// returns the resulting exit code. The CLI logic itself lives in internal/cli.
 package main
 
 import (
