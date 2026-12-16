@@ -76,7 +76,7 @@ func stopAtCapitalArg(directionWord string, example string) ArgSpec {
 		Default:     "none",
 		FormatOptions: []FormatOption{
 			{Form: "none", Meaning: "no early stop; the calculation runs for the full duration"},
-			{Form: "at-capital:<amount>", Meaning: "stop when capital reaches the specified target amount"},
+			{Form: "capital:<amount>", Meaning: "stop when capital reaches the specified target amount"},
 		},
 		Examples: []string{"none", example},
 	}
@@ -159,7 +159,7 @@ func InvestTool() Tool {
 			investArg(),
 			// optional below
 			investIncreaseArg(),
-			stopAtCapitalArg("For this tool, the calculation stops when capital is greater than or equal to the target amount.", "at-capital:1000000"),
+			stopAtCapitalArg("For this tool, the calculation stops when capital is greater than or equal to the target amount.", "capital:1000000"),
 			formatArg(),
 		},
 		Run: runInvest,
@@ -178,7 +178,7 @@ func WithdrawTool() Tool {
 			withdrawalArg(),
 			// optional below
 			withdrawalIncreaseArg(),
-			stopAtCapitalArg("For this tool, the calculation stops when capital is less than or equal to the target amount.", "at-capital:0"),
+			stopAtCapitalArg("For this tool, the calculation stops when capital is less than or equal to the target amount.", "capital:0"),
 			formatArg(),
 		},
 		Run: runWithdraw,

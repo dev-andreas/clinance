@@ -33,7 +33,7 @@ Tools:
 
 # Withdraw 4% per year (paid monthly), stop when capital reaches 0, output as CSV
 ./clinance withdraw --starting-capital 100000 --duration 30y --interest-rate 3% \
-  --withdrawal rel:4%:1m:1y --stop-at at-capital:0 --format csv
+  --withdrawal rel:4%:1m:1y --stop-at capital:0 --format csv
 ```
 
 For full argument details (required/optional, defaults, accepted formats), run `./clinance help <tool>`.

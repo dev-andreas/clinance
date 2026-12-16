@@ -27,7 +27,7 @@ func FixedInterestRate(rate float64) InterestRate {
 
 // FixedTransaction applies a fixed deposit/withdrawal per transactionInterval.
 func FixedTransaction(transaction float64, transactionInterval int) Transaction {
-	return func(month int, sr *CapitalProjectionResult) float64 {
+	return func(month int, _ *CapitalProjectionResult) float64 {
 		if (month+1)%transactionInterval == 0 {
 			return transaction
 		}
@@ -43,7 +43,7 @@ func FixedTransactionWithExponentialGrowth(
 	transactionGrowth float64,
 	transactionGrowthInterval int,
 ) Transaction {
-	return func(month int, sr *CapitalProjectionResult) float64 {
+	return func(month int, _ *CapitalProjectionResult) float64 {
 		if (month+1)%transactionInterval != 0 {
 			return 0
 		}

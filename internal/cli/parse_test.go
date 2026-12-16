@@ -184,11 +184,11 @@ func TestParseStopSpecAndBuild(t *testing.T) {
 	if err != nil || none.Kind != "none" {
 		t.Fatalf("unexpected result: %+v err=%v", none, err)
 	}
-	at, err := ParseStopSpec("stop-at", "at-capital:1000")
-	if err != nil || at.Kind != "at-capital" || at.Value != 1000 {
+	at, err := ParseStopSpec("stop-at", "capital:1000")
+	if err != nil || at.Kind != "capital" || at.Value != 1000 {
 		t.Fatalf("unexpected result: %+v err=%v", at, err)
 	}
-	if _, err := ParseStopSpec("stop-at", "at-capital:-1"); err == nil {
+	if _, err := ParseStopSpec("stop-at", "capital:-1"); err == nil {
 		t.Fatal("expected error")
 	}
 

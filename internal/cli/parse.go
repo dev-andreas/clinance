@@ -351,11 +351,11 @@ func parseRelWithdrawal(name, value string) (WithdrawalSpec, error) {
 
 // StopSpec describes a parsed stop criterion.
 type StopSpec struct {
-	Kind  string  // "none" or "at-capital"
-	Value float64 // used for at-capital
+	Kind  string  // "none" or "capital"
+	Value float64 // used for capital
 }
 
-// ParseStopSpec parses "none" or "at-capital:<value>".
+// ParseStopSpec parses "none" or "capital:<value>".
 func ParseStopSpec(name, raw string) (StopSpec, error) {
 	s := strings.TrimSpace(raw)
 	if strings.EqualFold(s, "none") || s == "" {
@@ -364,17 +364,17 @@ func ParseStopSpec(name, raw string) (StopSpec, error) {
 	parts := strings.SplitN(s, ":", 2)
 	kind := strings.ToLower(strings.TrimSpace(parts[0]))
 	switch kind {
-	case "at-capital":
+	case "capital":
 		if len(parts) != 2 || strings.TrimSpace(parts[1]) == "" {
-			return StopSpec{}, invalidArg("%s: at-capital needs a target amount (example: at-capital:1000000)", name)
+			return StopSpec{}, invalidArg("%s: capital needs a target amount (example: capital:1000000)", name)
 		}
 		v, err := parseFloat(parts[1])
 		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
 			return StopSpec{}, invalidArg("%s: the target amount must be a number 0 or greater (got %q)", name, parts[1])
 		}
-		return StopSpec{Kind: "at-capital", Value: v}, nil
+		return StopSpec{Kind: "capital", Value: v}, nil
 	default:
-		return StopSpec{}, invalidArg("%s: unknown stop rule %q (allowed: none, at-capital:<amount>)", name, parts[0])
+		return StopSpec{}, invalidArg("%s: unknown stop rule %q (allowed: none, capital:<amount>)", name, parts[0])
 	}
 }
 
@@ -382,7 +382,7 @@ func ParseStopSpec(name, raw string) (StopSpec, error) {
 // direction: "up" means stop when capital >= target (invest), "down" means <= (withdraw).
 func BuildStopCriterion(spec StopSpec, direction string) simulate.StopCriterion {
 	switch spec.Kind {
-	case "at-capital":
+	case "capital":
 		if direction == "down" {
 			return simulate.StopLessEquals(spec.Value)
 		}

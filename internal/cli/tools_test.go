@@ -36,7 +36,7 @@ func TestRunInvestWithIncreaseAndStop(t *testing.T) {
 		"interest-rate":    "0%",
 		"invest":           "100",
 		"invest-increase":  "10%:1m",
-		"stop-at":          "at-capital:1500",
+		"stop-at":          "capital:1500",
 		"format":           "csv",
 	})
 	if err != nil {
@@ -108,7 +108,7 @@ func TestRunWithdrawStopAtCapital(t *testing.T) {
 		"duration":         "5y",
 		"interest-rate":    "0%",
 		"withdrawal":       "abs:1000:1m",
-		"stop-at":          "at-capital:0",
+		"stop-at":          "capital:0",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
