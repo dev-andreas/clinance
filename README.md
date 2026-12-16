@@ -21,6 +21,8 @@ Tools:
 
 - `invest` - calculate capital growth from regular contributions and interest.
 - `withdraw` - calculate capital depletion from regular withdrawals and interest.
+- `invest-target` - calculate the contribution needed to reach a target capital.
+- `withdraw-target` - calculate the withdrawal needed to reach a target capital.
 
 ### Examples
 
@@ -34,6 +36,12 @@ Tools:
 # Withdraw 4% per year (paid monthly), stop when capital reaches 0, output as CSV
 ./clinance withdraw --starting-capital 100000 --duration 30y --interest-rate 3% \
   --withdrawal rel:4%:1m:1y --stop-at capital:0 --format csv
+
+# Calculate the monthly contribution needed to reach 100000
+./clinance invest-target --starting-capital 1000 --ending-capital 100000 --interest-rate 5%
+
+# Calculate the monthly withdrawal needed to end with 0
+./clinance withdraw-target --starting-capital 100000 --ending-capital 0 --interest-rate 3% --withdrawal-mode abs
 ```
 
 For full argument details (required/optional, defaults, accepted formats), run `./clinance help <tool>`.

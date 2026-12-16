@@ -7,50 +7,56 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/dev-andreas/clinance/internal/cli/args"
+	"github.com/dev-andreas/clinance/internal/cli/invest"
+	"github.com/dev-andreas/clinance/internal/cli/investtarget"
+	"github.com/dev-andreas/clinance/internal/cli/withdraw"
+	"github.com/dev-andreas/clinance/internal/cli/withdrawtarget"
 	ucli "github.com/urfave/cli/v3"
 )
 
-// usageError marks an error caused by invalid command-line input.
-// Run prints the message and the relevant help, then exits with code 2.
-type usageError struct {
-	msg string
-	cmd *ucli.Command
+type tool struct {
+	name    string
+	help    string
+	command func() *ucli.Command
 }
 
-func (e *usageError) Error() string { return e.msg }
-
-func usagef(cmd *ucli.Command, format string, args ...any) error {
-	return &usageError{msg: fmt.Sprintf(format, args...), cmd: cmd}
-}
-
-func flagError(cmd *ucli.Command, name string, err error) error {
-	return usagef(cmd, "--%s: %v", name, err)
+var tools = []tool{
+	{name: "invest", help: invest.HelpText, command: invest.Command},
+	{name: "withdraw", help: withdraw.HelpText, command: withdraw.Command},
+	{name: "invest-target", help: investtarget.HelpText, command: investtarget.Command},
+	{name: "withdraw-target", help: withdrawtarget.HelpText, command: withdrawtarget.Command},
 }
 
 // Run builds and executes the CLI and returns the process exit code.
-// args contains the arguments after the program name.
-func Run(args []string, stdout, stderr io.Writer) int {
+// cliArgs contains the arguments after the program name.
+func Run(cliArgs []string, stdout, stderr io.Writer) int {
 	cmd := New(stdout, stderr)
 
 	// urfave/cli expects the program name as the first element.
-	err := cmd.Run(context.Background(), append([]string{"clinance"}, args...))
+	err := cmd.Run(context.Background(), append([]string{"clinance"}, cliArgs...))
 	if err == nil {
 		return 0
 	}
 
-	var usageErr *usageError
+	var usageErr *args.UsageError
 	if errors.As(err, &usageErr) {
-		fmt.Fprintf(stderr, "error: %s\n\n", usageErr.msg)
-		writeHelp(stderr, usageErr.cmd)
-		return 2
+		fmt.Fprintf(stderr, "error: %s\n\n", usageErr.Msg)
+		writeHelp(stderr, usageErr.Cmd)
 	}
 
-	fmt.Fprintf(stderr, "error: %s\n", err)
+	fmt.Fprintf(stderr, "internal error: %s\n", err)
 	return 1
 }
 
 // New builds the command tree.
 func New(stdout, stderr io.Writer) *ucli.Command {
+	commands := make([]*ucli.Command, 0, len(tools)+1)
+	for _, t := range tools {
+		commands = append(commands, t.command())
+	}
+	commands = append(commands, helpCommand())
+
 	return &ucli.Command{
 		Name:                          "clinance",
 		Usage:                         "Command-line toolbox for savings and withdrawal calculations",
@@ -61,18 +67,13 @@ func New(stdout, stderr io.Writer) *ucli.Command {
 		// Errors are mapped to exit codes by Run; do not let urfave call os.Exit.
 		ExitErrHandler: func(context.Context, *ucli.Command, error) {},
 		OnUsageError: func(_ context.Context, cmd *ucli.Command, err error, _ bool) error {
-			return &usageError{msg: err.Error(), cmd: cmd}
+			return &args.UsageError{Msg: err.Error(), Cmd: cmd}
 		},
-		ArgValidator: rejectPositionalArgs,
+		ArgValidator: args.RejectPositionalArgs,
 		Action: func(_ context.Context, cmd *ucli.Command) error {
 			return ucli.ShowRootCommandHelp(cmd)
 		},
-		Commands: []*ucli.Command{
-			investCommand(),
-			withdrawCommand(),
-			helpCommand(),
-			listCommand(),
-		},
+		Commands: commands,
 	}
 }
 
@@ -82,66 +83,11 @@ func writeHelp(w io.Writer, cmd *ucli.Command) {
 		return
 	}
 
-	switch cmd.Name {
-	case "invest":
-		fmt.Fprint(w, investHelpText)
-	case "withdraw":
-		fmt.Fprint(w, withdrawHelpText)
-	default:
-		fmt.Fprint(w, toolListText)
+	for _, t := range tools {
+		if t.name == cmd.Name {
+			fmt.Fprint(w, t.help)
+			return
+		}
 	}
-}
-
-func rejectPositionalArgs(_ context.Context, cmd *ucli.Command) error {
-	if cmd.Args().Present() {
-		return usagef(cmd, "unexpected argument %q", cmd.Args().First())
-	}
-	return nil
-}
-
-func requireString(cmd *ucli.Command, name string) (string, error) {
-	value := cmd.String(name)
-	if value == "" {
-		return "", usagef(cmd, "missing required flag --%s", name)
-	}
-	return value, nil
-}
-
-func requireAmount(cmd *ucli.Command, name string, allowZero bool) (float64, error) {
-	value, err := requireString(cmd, name)
-	if err != nil {
-		return 0, err
-	}
-
-	amount, err := parseAmount(value, allowZero)
-	if err != nil {
-		return 0, flagError(cmd, name, err)
-	}
-	return amount, nil
-}
-
-func requireInterval(cmd *ucli.Command, name string) (int, error) {
-	value, err := requireString(cmd, name)
-	if err != nil {
-		return 0, err
-	}
-
-	interval, err := parseInterval(value)
-	if err != nil {
-		return 0, flagError(cmd, name, err)
-	}
-	return interval, nil
-}
-
-func requireRates(cmd *ucli.Command, name string) ([]float64, int, error) {
-	value, err := requireString(cmd, name)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	rates, interval, err := parseRates(value)
-	if err != nil {
-		return nil, 0, flagError(cmd, name, err)
-	}
-	return rates, interval, nil
+	fmt.Fprint(w, toolListText)
 }

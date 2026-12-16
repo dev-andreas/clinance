@@ -1,14 +1,33 @@
-package cli
+package output
 
 import (
 	"encoding/csv"
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/dev-andreas/clinance/internal/simulation"
 )
+
+type Format string
+
+const (
+	FormatTable Format = "table"
+	FormatCSV   Format = "csv"
+	FormatYAML  Format = "yaml"
+)
+
+func ParseFormat(s string) (Format, error) {
+	format := Format(strings.TrimSpace(s))
+	switch format {
+	case FormatTable, FormatCSV, FormatYAML:
+		return format, nil
+	default:
+		return "", fmt.Errorf("invalid output format %q: expected table, csv or yaml", s)
+	}
+}
 
 type outputRow struct {
 	Month       int
@@ -17,7 +36,7 @@ type outputRow struct {
 	Withdrawals float64
 }
 
-func writeOutput(w io.Writer, format outputFormat, result simulation.CapitalProjectionResult) error {
+func Write(w io.Writer, format Format, result simulation.CapitalProjectionResult) error {
 	rows := make([]outputRow, len(result.Months))
 	for i, month := range result.Months {
 		rows[i] = outputRow{
@@ -29,11 +48,11 @@ func writeOutput(w io.Writer, format outputFormat, result simulation.CapitalProj
 	}
 
 	switch format {
-	case formatTable:
+	case FormatTable:
 		return writeTable(w, rows)
-	case formatCSV:
+	case FormatCSV:
 		return writeCSV(w, rows)
-	case formatYAML:
+	case FormatYAML:
 		return writeYAML(w, rows)
 	default:
 		return fmt.Errorf("unsupported output format %q", format)

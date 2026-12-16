@@ -1,4 +1,4 @@
-package cli
+package output
 
 import (
 	"bytes"
@@ -20,7 +20,7 @@ func sampleResult() simulation.CapitalProjectionResult {
 
 func TestWriteOutputCSV(t *testing.T) {
 	var buf bytes.Buffer
-	if err := writeOutput(&buf, formatCSV, sampleResult()); err != nil {
+	if err := Write(&buf, FormatCSV, sampleResult()); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -38,7 +38,7 @@ func TestWriteOutputCSV(t *testing.T) {
 
 func TestWriteOutputYAML(t *testing.T) {
 	var buf bytes.Buffer
-	if err := writeOutput(&buf, formatYAML, sampleResult()); err != nil {
+	if err := Write(&buf, FormatYAML, sampleResult()); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -65,7 +65,7 @@ func TestWriteOutputYAML(t *testing.T) {
 
 func TestWriteOutputTable(t *testing.T) {
 	var buf bytes.Buffer
-	if err := writeOutput(&buf, formatTable, sampleResult()); err != nil {
+	if err := Write(&buf, FormatTable, sampleResult()); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -74,5 +74,21 @@ func TestWriteOutputTable(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("expected output to contain %q, got:\n%s", want, out)
 		}
+	}
+}
+
+func TestParseFormat(t *testing.T) {
+	for _, input := range []string{"table", "csv", "yaml"} {
+		got, err := ParseFormat(input)
+		if err != nil {
+			t.Fatalf("ParseFormat(%q) unexpected error: %v", input, err)
+		}
+		if string(got) != input {
+			t.Errorf("got %q, want %q", got, input)
+		}
+	}
+
+	if _, err := ParseFormat("json"); err == nil {
+		t.Error("expected error for unsupported format")
 	}
 }

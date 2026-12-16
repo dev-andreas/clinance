@@ -16,7 +16,6 @@ func TestRunToolList(t *testing.T) {
 	variants := [][]string{
 		{},
 		{"help"},
-		{"list"},
 		{"-h"},
 		{"--help"},
 	}
@@ -27,7 +26,7 @@ func TestRunToolList(t *testing.T) {
 			if code != 0 {
 				t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
 			}
-			for _, want := range []string{"Available tools:", "invest", "withdraw"} {
+			for _, want := range []string{"Available tools:", "invest", "withdraw", "invest-target", "withdraw-target"} {
 				if !strings.Contains(out, want) {
 					t.Errorf("output does not contain %q:\n%s", want, out)
 				}
@@ -45,6 +44,10 @@ func TestRunToolHelp(t *testing.T) {
 		{args: []string{"invest", "-h"}, contains: "Tool: invest"},
 		{args: []string{"help", "withdraw"}, contains: "Tool: withdraw"},
 		{args: []string{"withdraw", "--help"}, contains: "Tool: withdraw"},
+		{args: []string{"help", "invest-target"}, contains: "Tool: invest-target"},
+		{args: []string{"invest-target", "-h"}, contains: "Tool: invest-target"},
+		{args: []string{"help", "withdraw-target"}, contains: "Tool: withdraw-target"},
+		{args: []string{"withdraw-target", "--help"}, contains: "Tool: withdraw-target"},
 	}
 
 	for _, tt := range tests {
@@ -82,6 +85,12 @@ func TestRunUsageErrors(t *testing.T) {
 		{
 			name:       "unknown command",
 			args:       []string{"bogus"},
+			wantStderr: "unexpected argument",
+			wantHelp:   "Available tools:",
+		},
+		{
+			name:       "list command removed",
+			args:       []string{"list"},
 			wantStderr: "unexpected argument",
 			wantHelp:   "Available tools:",
 		},
@@ -137,19 +146,132 @@ func TestRunUsageErrors(t *testing.T) {
 			wantStderr: "--duration",
 			wantHelp:   "Tool: withdraw",
 		},
+		{
+			name:       "invest-target missing required flags",
+			args:       []string{"invest-target"},
+			wantStderr: "missing required flag",
+			wantHelp:   "Tool: invest-target",
+		},
+		{
+			name: "invest-target invalid ending capital",
+			args: []string{
+				"invest-target",
+				"--starting-capital", "1000",
+				"--ending-capital", "abc",
+				"--interest-rate", "5%",
+			},
+			wantStderr: "--ending-capital",
+			wantHelp:   "Tool: invest-target",
+		},
+		{
+			name: "invest-target invalid contribution interval",
+			args: []string{
+				"invest-target",
+				"--starting-capital", "1000",
+				"--ending-capital", "10000",
+				"--interest-rate", "5%",
+				"--contribution-interval", "0m",
+			},
+			wantStderr: "--contribution-interval",
+			wantHelp:   "Tool: invest-target",
+		},
+		{
+			name:       "withdraw-target missing required flags",
+			args:       []string{"withdraw-target"},
+			wantStderr: "missing required flag",
+			wantHelp:   "Tool: withdraw-target",
+		},
+		{
+			name: "withdraw-target invalid withdrawal mode",
+			args: []string{
+				"withdraw-target",
+				"--starting-capital", "1000",
+				"--ending-capital", "0",
+				"--interest-rate", "3%",
+				"--withdrawal-mode", "rel:4%",
+			},
+			wantStderr: "--withdrawal-mode",
+			wantHelp:   "Tool: withdraw-target",
+		},
+		{
+			name: "withdraw-target invalid format",
+			args: []string{
+				"withdraw-target",
+				"--starting-capital", "1000",
+				"--ending-capital", "0",
+				"--interest-rate", "3%",
+				"--withdrawal-mode", "abs",
+				"--format", "json",
+			},
+			wantStderr: "--format",
+			wantHelp:   "Tool: withdraw-target",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			code, _, errOut := runCLI(tt.args...)
-			if code != 2 {
-				t.Fatalf("exit code = %d, want 2 (stderr: %s)", code, errOut)
+			if code != 1 {
+				t.Fatalf("exit code = %d, want 1 (stderr: %s)", code, errOut)
 			}
 			if !strings.Contains(errOut, tt.wantStderr) {
 				t.Errorf("stderr does not contain %q:\n%s", tt.wantStderr, errOut)
 			}
 			if !strings.Contains(errOut, tt.wantHelp) {
 				t.Errorf("stderr does not contain %q:\n%s", tt.wantHelp, errOut)
+			}
+			if !strings.Contains(errOut, "internal error:") {
+				t.Errorf("stderr does not contain internal error line:\n%s", errOut)
+			}
+		})
+	}
+}
+
+func TestRunTargetToolsParseValidArguments(t *testing.T) {
+	tests := []struct {
+		name       string
+		args       []string
+		wantStderr string
+	}{
+		{
+			name: "invest-target",
+			args: []string{
+				"invest-target",
+				"--starting-capital", "1000",
+				"--ending-capital", "100000",
+				"--interest-rate", "5%",
+				"--contribution-interval", "1m",
+				"--contribution-increase", "2%",
+				"--format", "csv",
+			},
+			wantStderr: "invest-target: calculation not implemented",
+		},
+		{
+			name: "withdraw-target",
+			args: []string{
+				"withdraw-target",
+				"--starting-capital", "100000",
+				"--ending-capital", "0",
+				"--interest-rate", "3%",
+				"--withdrawal-mode", "rel:1m:1y",
+				"--withdrawal-increase", "2%",
+				"--format", "yaml",
+			},
+			wantStderr: "withdraw-target: calculation not implemented",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, _, errOut := runCLI(tt.args...)
+			if code != 1 {
+				t.Fatalf("exit code = %d, want 1 (stderr: %s)", code, errOut)
+			}
+			if !strings.Contains(errOut, tt.wantStderr) {
+				t.Errorf("stderr does not contain %q:\n%s", tt.wantStderr, errOut)
+			}
+			if strings.Contains(errOut, "missing required flag") {
+				t.Errorf("arguments were not parsed as valid:\n%s", errOut)
 			}
 		})
 	}

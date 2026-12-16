@@ -1,4 +1,4 @@
-package cli
+package args
 
 import (
 	"math"
@@ -30,7 +30,7 @@ func TestParseInterval(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			got, err := parseInterval(tt.input)
+			got, err := ParseInterval(tt.input)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got %d", got)
@@ -68,7 +68,7 @@ func TestParseAmount(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			got, err := parseAmount(tt.input, tt.allowZero)
+			got, err := ParseAmount(tt.input, tt.allowZero)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got %v", got)
@@ -103,7 +103,7 @@ func TestParsePercent(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			got, err := parsePercent(tt.input)
+			got, err := ParsePercent(tt.input)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got %v", got)
@@ -139,7 +139,7 @@ func TestParseRates(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			rates, interval, err := parseRates(tt.input)
+			rates, interval, err := ParseRates(tt.input)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got rates=%v interval=%d", rates, interval)
@@ -164,41 +164,6 @@ func TestParseRates(t *testing.T) {
 	}
 }
 
-func TestParseContribution(t *testing.T) {
-	tests := []struct {
-		input        string
-		wantAmount   float64
-		wantInterval int
-		wantErr      bool
-	}{
-		{input: "100", wantAmount: 100, wantInterval: 1},
-		{input: "100:1m", wantAmount: 100, wantInterval: 1},
-		{input: "500:1y", wantAmount: 500, wantInterval: 12},
-		{input: "0", wantErr: true},
-		{input: "-100", wantErr: true},
-		{input: "100:0m", wantErr: true},
-		{input: "100:", wantErr: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			amount, interval, err := parseContribution(tt.input)
-			if tt.wantErr {
-				if err == nil {
-					t.Fatalf("expected error, got amount=%v interval=%d", amount, interval)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !almostEqual(amount, tt.wantAmount) || interval != tt.wantInterval {
-				t.Errorf("got (%v, %d), want (%v, %d)", amount, interval, tt.wantAmount, tt.wantInterval)
-			}
-		})
-	}
-}
-
 func TestParseIncrease(t *testing.T) {
 	tests := []struct {
 		input        string
@@ -216,7 +181,7 @@ func TestParseIncrease(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			rate, interval, err := parseIncrease(tt.input)
+			rate, interval, err := ParseIncrease(tt.input)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got rate=%v interval=%d", rate, interval)
@@ -228,70 +193,6 @@ func TestParseIncrease(t *testing.T) {
 			}
 			if !almostEqual(rate, tt.wantRate) || interval != tt.wantInterval {
 				t.Errorf("got (%v, %d), want (%v, %d)", rate, interval, tt.wantRate, tt.wantInterval)
-			}
-		})
-	}
-}
-
-func TestParseWithdrawal(t *testing.T) {
-	tests := []struct {
-		input   string
-		want    withdrawalSpec
-		wantErr bool
-	}{
-		{
-			input: "abs:1000",
-			want:  withdrawalSpec{amount: 1000, interval: 1},
-		},
-		{
-			input: "abs:1000:1m",
-			want:  withdrawalSpec{amount: 1000, interval: 1},
-		},
-		{
-			input: "abs:12000:1y",
-			want:  withdrawalSpec{amount: 12000, interval: 12},
-		},
-		{
-			input: "rel:4%",
-			want:  withdrawalSpec{relative: true, fraction: 0.04, interval: 1, reference: 12},
-		},
-		{
-			input: "rel:4%:1m:1y",
-			want:  withdrawalSpec{relative: true, fraction: 0.04, interval: 1, reference: 12},
-		},
-		{
-			input: "rel:4%:3m:1y",
-			want:  withdrawalSpec{relative: true, fraction: 0.04, interval: 3, reference: 12},
-		},
-		{input: "1000", wantErr: true},
-		{input: "abs:", wantErr: true},
-		{input: "abs:0", wantErr: true},
-		{input: "abs:1000:1y:1m", wantErr: true},
-		{input: "rel:4", wantErr: true},
-		{input: "rel:0%", wantErr: true},
-		{input: "rel:4%:1m", wantErr: true},
-		{input: "rel:4%:1m:1y:2m", wantErr: true},
-		{input: "foo:1", wantErr: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			got, err := parseWithdrawal(tt.input)
-			if tt.wantErr {
-				if err == nil {
-					t.Fatalf("expected error, got %+v", got)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got.relative != tt.want.relative ||
-				!almostEqual(got.amount, tt.want.amount) ||
-				!almostEqual(got.fraction, tt.want.fraction) ||
-				got.interval != tt.want.interval ||
-				got.reference != tt.want.reference {
-				t.Errorf("got %+v, want %+v", got, tt.want)
 			}
 		})
 	}
@@ -315,7 +216,7 @@ func TestParseStopAt(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			target, set, err := parseStopAt(tt.input)
+			target, set, err := ParseStopAt(tt.input)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got target=%v set=%v", target, set)
@@ -329,21 +230,5 @@ func TestParseStopAt(t *testing.T) {
 				t.Errorf("got (%v, %v), want (%v, %v)", target, set, tt.want, tt.wantSet)
 			}
 		})
-	}
-}
-
-func TestParseFormat(t *testing.T) {
-	for _, input := range []string{"table", "csv", "yaml"} {
-		got, err := parseFormat(input)
-		if err != nil {
-			t.Fatalf("parseFormat(%q) unexpected error: %v", input, err)
-		}
-		if string(got) != input {
-			t.Errorf("got %q, want %q", got, input)
-		}
-	}
-
-	if _, err := parseFormat("json"); err == nil {
-		t.Error("expected error for unsupported format")
 	}
 }
