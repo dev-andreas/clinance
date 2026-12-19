@@ -19,16 +19,16 @@ go build -o clinance ./cmd/clinance
 
 Tools:
 
-- `invest` - calculate capital growth from regular contributions and interest.
+- `invest` - calculate capital growth from regular investments and interest.
 - `withdraw` - calculate capital depletion from regular withdrawals and interest.
-- `invest-target` - calculate the contribution needed to reach a target capital.
+- `invest-target` - calculate the investment needed to reach a target capital.
 - `withdraw-target` - calculate the withdrawal needed to reach a target capital.
 
 ### Examples
 
 ```sh
-# Contribute 100 per month for 10 years at 5% annual interest
-./clinance invest --starting-capital 1000 --duration 10y --interest-rate 5% --contribution 100
+# Invest 100 per month for 10 years at 5% annual interest
+./clinance invest --starting-capital 1000 --duration 10y --interest-rate 5% --investment 100
 
 # Withdraw a fixed 1000 every month
 ./clinance withdraw --starting-capital 100000 --duration 30y --interest-rate 3% --withdrawal abs:1000:1m
@@ -37,8 +37,8 @@ Tools:
 ./clinance withdraw --starting-capital 100000 --duration 30y --interest-rate 3% \
   --withdrawal rel:4%:1m:1y --stop-at capital:0 --format csv
 
-# Calculate the monthly contribution needed to reach 100000
-./clinance invest-target --starting-capital 1000 --ending-capital 100000 --interest-rate 5%
+# Calculate the monthly investment needed to reach 100000 in 10 years
+./clinance invest-target --starting-capital 1000 --ending-capital 100000 --interest-rate 5% --duration 10y
 
 # Calculate the monthly withdrawal needed to end with 0
 ./clinance withdraw-target --starting-capital 100000 --ending-capital 0 --interest-rate 3% --withdrawal-mode abs

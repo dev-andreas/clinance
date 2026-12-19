@@ -2,9 +2,9 @@ package investtarget
 
 const HelpText = `Tool: invest-target
 
-Calculate the regular contribution needed to reach a target capital.
+Calculate the regular investment needed to reach a target capital.
 
-Determines how much must be contributed at each contribution interval so that
+Determines how much must be invested at each investment interval so that
 the capital reaches the ending capital, given the starting capital and interest
 rate.
 
@@ -12,8 +12,10 @@ Usage:
   clinance invest-target --starting-capital <starting-capital>
                          --ending-capital <ending-capital>
                          --interest-rate <interest-rate>
-                         [--contribution-interval <interval>]
-                         [--contribution-increase <contribution-increase>]
+                         --duration <duration>
+                         [--max-iterations <max-iterations>]
+                         [--investment-interval <interval>]
+                         [--investment-increase <investment-increase>]
                          [--format <output-format>]
 
 Required arguments:
@@ -31,21 +33,32 @@ Required arguments:
         <rate>,<rate>,...:<interval>  multiple rates plus interval,
                                       e.g. 2%,2.5%,3%:1y
 
+  --duration <duration>
+      Time period over which the target should be reached: <number>y or
+      <number>m, e.g. 10y or 18m.
+
 Optional arguments:
-  --contribution-interval <interval>
-      Interval between contributions (default: 1m):
+  --max-iterations <max-iterations>
+      Maximum number of calculation attempts before giving up (default: 10000).
+      The result is normally found well before this limit; it only prevents
+      the calculation from running indefinitely when no result can be found.
+
+  --investment-interval <interval>
+      Interval between investments (default: 1m):
         <number>m  every <number> months, e.g. 1m, 6m
         <number>y  every <number> years, e.g. 1y
 
-  --contribution-increase <contribution-increase>
-      Percentage increase of the contribution (default: 0%):
+  --investment-increase <investment-increase>
+      Percentage increase of the investment (default: 0%):
         <number>%             increase once per year, e.g. 2%
         <number>%:<interval>  increase at a custom interval, e.g. 1%:6m
 
   --format <output-format>
-      Output format (default: table): table, csv or yaml.
-      The output additionally shows the contribution per month.
+      Output format (default: investment):
+        investment            the required investment per investment interval
+        table, csv, yaml      full projection history, including the
+                              investment per month
 
 Example:
-  clinance invest-target --starting-capital 1000 --ending-capital 100000 --interest-rate 5% --contribution-interval 1m
+  clinance invest-target --starting-capital 1000 --ending-capital 100000 --interest-rate 5% --duration 10y --investment-interval 1m
 `

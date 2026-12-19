@@ -107,7 +107,7 @@ func TestRunUsageErrors(t *testing.T) {
 				"--starting-capital", "abc",
 				"--duration", "1y",
 				"--interest-rate", "5%",
-				"--contribution", "100",
+				"--investment", "100",
 			},
 			wantStderr: "--starting-capital",
 			wantHelp:   "Tool: invest",
@@ -119,7 +119,7 @@ func TestRunUsageErrors(t *testing.T) {
 				"--starting-capital", "1000",
 				"--duration", "1y",
 				"--interest-rate", "5%",
-				"--contribution", "100",
+				"--investment", "100",
 				"extra",
 			},
 			wantStderr: "unexpected argument",
@@ -164,15 +164,52 @@ func TestRunUsageErrors(t *testing.T) {
 			wantHelp:   "Tool: invest-target",
 		},
 		{
-			name: "invest-target invalid contribution interval",
+			name: "invest-target invalid duration",
 			args: []string{
 				"invest-target",
 				"--starting-capital", "1000",
 				"--ending-capital", "10000",
 				"--interest-rate", "5%",
-				"--contribution-interval", "0m",
+				"--duration", "0y",
 			},
-			wantStderr: "--contribution-interval",
+			wantStderr: "--duration",
+			wantHelp:   "Tool: invest-target",
+		},
+		{
+			name: "invest-target missing duration",
+			args: []string{
+				"invest-target",
+				"--starting-capital", "1000",
+				"--ending-capital", "10000",
+				"--interest-rate", "5%",
+			},
+			wantStderr: "missing required flag --duration",
+			wantHelp:   "Tool: invest-target",
+		},
+		{
+			name: "invest-target invalid max iterations",
+			args: []string{
+				"invest-target",
+				"--starting-capital", "1000",
+				"--ending-capital", "10000",
+				"--interest-rate", "5%",
+				"--duration", "10y",
+				"--max-iterations", "0",
+			},
+			wantStderr: "--max-iterations",
+			wantHelp:   "Tool: invest-target",
+		},
+		{
+			name: "invest-target invalid investment interval",
+			args: []string{
+				"invest-target",
+				"--starting-capital", "1000",
+				"--ending-capital", "10000",
+				"--interest-rate", "5%",
+				"--duration", "10y",
+				"--investment-interval", "0m",
+			},
+			wantStderr: "--investment-interval",
 			wantHelp:   "Tool: invest-target",
 		},
 		{
@@ -234,19 +271,6 @@ func TestRunTargetToolsParseValidArguments(t *testing.T) {
 		wantStderr string
 	}{
 		{
-			name: "invest-target",
-			args: []string{
-				"invest-target",
-				"--starting-capital", "1000",
-				"--ending-capital", "100000",
-				"--interest-rate", "5%",
-				"--contribution-interval", "1m",
-				"--contribution-increase", "2%",
-				"--format", "csv",
-			},
-			wantStderr: "invest-target: calculation not implemented",
-		},
-		{
 			name: "withdraw-target",
 			args: []string{
 				"withdraw-target",
@@ -283,7 +307,7 @@ func TestRunInvestCSV(t *testing.T) {
 		"--starting-capital", "1000",
 		"--duration", "1y",
 		"--interest-rate", "5%",
-		"--contribution", "100",
+		"--investment", "100",
 		"--format", "csv",
 	)
 	if code != 0 {
@@ -294,13 +318,13 @@ func TestRunInvestCSV(t *testing.T) {
 	if len(lines) != 14 {
 		t.Fatalf("got %d lines, want 14", len(lines))
 	}
-	if lines[0] != "month,capital,deposits,withdrawals" {
+	if lines[0] != "month,capital,transaction" {
 		t.Errorf("header = %q", lines[0])
 	}
-	if lines[1] != "0,1000.00,0.00,0.00" {
+	if lines[1] != "0,1000.00,0.00" {
 		t.Errorf("first row = %q", lines[1])
 	}
-	if lines[2] != "1,1100.00,100.00,0.00" {
+	if lines[2] != "1,1100.00,100.00" {
 		t.Errorf("second row = %q", lines[2])
 	}
 }
@@ -311,7 +335,7 @@ func TestRunInvestStopAt(t *testing.T) {
 		"--starting-capital", "1000",
 		"--duration", "1y",
 		"--interest-rate", "0%",
-		"--contribution", "100",
+		"--investment", "100",
 		"--stop-at", "capital:1300",
 		"--format", "csv",
 	)
@@ -323,7 +347,7 @@ func TestRunInvestStopAt(t *testing.T) {
 	if len(lines) != 5 {
 		t.Fatalf("got %d lines, want 5:\n%s", len(lines), out)
 	}
-	if lines[4] != "3,1300.00,300.00,0.00" {
+	if lines[4] != "3,1300.00,100.00" {
 		t.Errorf("last row = %q", lines[4])
 	}
 }
@@ -341,7 +365,7 @@ func TestRunWithdrawRelativePaidMonthly(t *testing.T) {
 		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
 	}
 
-	if !strings.Contains(out, "1,99666.67,0.00,333.33") {
+	if !strings.Contains(out, "1,99666.67,-333.33") {
 		t.Errorf("expected 4%% per year paid monthly, got:\n%s", out)
 	}
 }
@@ -364,8 +388,47 @@ func TestRunWithdrawStopAtZero(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("got %d lines, want 3:\n%s", len(lines), out)
 	}
-	if lines[2] != "1,0.00,0.00,100.00" {
+	if lines[2] != "1,0.00,-100.00" {
 		t.Errorf("last row = %q", lines[2])
+	}
+}
+
+func TestRunInvestTargetDefaultInvestment(t *testing.T) {
+	code, out, errOut := runCLI(
+		"invest-target",
+		"--starting-capital", "1000",
+		"--ending-capital", "2200",
+		"--interest-rate", "0%",
+		"--duration", "200m",
+		"--investment-interval", "1m",
+	)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
+	}
+	if got, want := out, "6.00\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestRunInvestTargetCSV(t *testing.T) {
+	code, out, errOut := runCLI(
+		"invest-target",
+		"--starting-capital", "1000",
+		"--ending-capital", "2200",
+		"--interest-rate", "0%",
+		"--duration", "200m",
+		"--investment-interval", "1m",
+		"--format", "csv",
+	)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) == 0 || lines[0] != "month,capital,transaction" {
+		t.Fatalf("unexpected CSV output:\n%s", out)
+	}
+	if lines[len(lines)-1] != "200,2200.00,6.00" {
+		t.Errorf("last row = %q", lines[len(lines)-1])
 	}
 }
 

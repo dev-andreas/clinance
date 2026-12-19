@@ -14,9 +14,9 @@ const toolListText = `Usage:
   clinance <tool> -h
 
 Available tools:
-  invest           Calculate capital growth from regular contributions and interest.
+  invest           Calculate capital growth from regular investments and interest.
   withdraw         Calculate capital depletion from regular withdrawals and interest.
-  invest-target    Calculate the contribution needed to reach a target capital.
+  invest-target    Calculate the investment needed to reach a target capital.
   withdraw-target  Calculate the withdrawal needed to reach a target capital.
 
 Notes:

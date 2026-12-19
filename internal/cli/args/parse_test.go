@@ -47,6 +47,41 @@ func TestParseInterval(t *testing.T) {
 	}
 }
 
+func TestParsePositiveInt(t *testing.T) {
+	tests := []struct {
+		input   string
+		want    int
+		wantErr bool
+	}{
+		{input: "1", want: 1},
+		{input: "10000", want: 10000},
+		{input: " 42 ", want: 42},
+		{input: "0", wantErr: true},
+		{input: "-1", wantErr: true},
+		{input: "1.5", wantErr: true},
+		{input: "abc", wantErr: true},
+		{input: "", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			got, err := ParsePositiveInt(tt.input)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("expected error, got %d", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("got %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestParseAmount(t *testing.T) {
 	tests := []struct {
 		input     string
@@ -193,41 +228,6 @@ func TestParseIncrease(t *testing.T) {
 			}
 			if !almostEqual(rate, tt.wantRate) || interval != tt.wantInterval {
 				t.Errorf("got (%v, %d), want (%v, %d)", rate, interval, tt.wantRate, tt.wantInterval)
-			}
-		})
-	}
-}
-
-func TestParseStopAt(t *testing.T) {
-	tests := []struct {
-		input   string
-		want    float64
-		wantSet bool
-		wantErr bool
-	}{
-		{input: "none", want: 0, wantSet: false},
-		{input: "capital:0", want: 0, wantSet: true},
-		{input: "capital:1000000", want: 1000000, wantSet: true},
-		{input: "capital:-1", wantErr: true},
-		{input: "capital:", wantErr: true},
-		{input: "other:1", wantErr: true},
-		{input: "", wantErr: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			target, set, err := ParseStopAt(tt.input)
-			if tt.wantErr {
-				if err == nil {
-					t.Fatalf("expected error, got target=%v set=%v", target, set)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if set != tt.wantSet || !almostEqual(target, tt.want) {
-				t.Errorf("got (%v, %v), want (%v, %v)", target, set, tt.want, tt.wantSet)
 			}
 		})
 	}

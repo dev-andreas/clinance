@@ -2,15 +2,15 @@ package invest
 
 const HelpText = `Tool: invest
 
-Calculate capital growth from regular contributions and interest.
+Calculate capital growth from regular investments and interest.
 
 Projects capital development over time based on a starting amount, an
-interest rate, and recurring contributions.
+interest rate, and recurring investments.
 
 Usage:
   clinance invest --starting-capital <starting-capital> --duration <duration>
-                  --interest-rate <interest-rate> --contribution <regular-contribution>
-                  [--contribution-increase <contribution-increase>]
+                  --interest-rate <interest-rate> --investment <regular-investment>
+                  [--investment-increase <investment-increase>]
                   [--stop-at <stop-condition>] [--format <output-format>]
 
 Required arguments:
@@ -29,14 +29,14 @@ Required arguments:
         <rate>,<rate>,...:<interval>  multiple rates plus interval,
                                       e.g. 2%,2.5%,3%:1y
 
-  --contribution <regular-contribution>
-      Amount contributed at regular intervals:
+  --investment <regular-investment>
+      Amount invested at regular intervals:
         <amount>             fixed amount every month, e.g. 100
         <amount>:<interval>  fixed amount at a custom interval, e.g. 500:1y
 
 Optional arguments:
-  --contribution-increase <contribution-increase>
-      Percentage increase of the contribution (default: 0%):
+  --investment-increase <investment-increase>
+      Percentage increase of the investment (default: 0%):
         <number>%             increase once per year, e.g. 2%
         <number>%:<interval>  increase at a custom interval, e.g. 1%:6m
 
@@ -49,5 +49,5 @@ Optional arguments:
       Output format (default: table): table, csv or yaml.
 
 Example:
-  clinance invest --starting-capital 1000 --duration 10y --interest-rate 5% --contribution 100
+  clinance invest --starting-capital 1000 --duration 10y --interest-rate 5% --investment 100
 `

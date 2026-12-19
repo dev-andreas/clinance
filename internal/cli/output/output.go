@@ -14,26 +14,33 @@ import (
 type Format string
 
 const (
-	FormatTable Format = "table"
-	FormatCSV   Format = "csv"
-	FormatYAML  Format = "yaml"
+	FormatTable      Format = "table"
+	FormatCSV        Format = "csv"
+	FormatYAML       Format = "yaml"
+	FormatInvestment Format = "investment"
 )
 
 func ParseFormat(s string) (Format, error) {
 	format := Format(strings.TrimSpace(s))
 	switch format {
-	case FormatTable, FormatCSV, FormatYAML:
+	case FormatTable, FormatCSV, FormatYAML, FormatInvestment:
 		return format, nil
 	default:
-		return "", fmt.Errorf("invalid output format %q: expected table, csv or yaml", s)
+		return "", fmt.Errorf("invalid output format %q: expected table, csv, yaml or investment", s)
 	}
+}
+
+// WriteInvestment writes a single monetary value, e.g. the required
+// investment per period returned by a target calculation.
+func WriteInvestment(w io.Writer, value float64) error {
+	_, err := fmt.Fprintln(w, formatMoney(value))
+	return err
 }
 
 type outputRow struct {
 	Month       int
 	Capital     float64
-	Deposits    float64
-	Withdrawals float64
+	Transaction float64
 }
 
 func Write(w io.Writer, format Format, result simulation.CapitalProjectionResult) error {
@@ -42,8 +49,7 @@ func Write(w io.Writer, format Format, result simulation.CapitalProjectionResult
 		rows[i] = outputRow{
 			Month:       i,
 			Capital:     month.Capital,
-			Deposits:    month.DepositSum,
-			Withdrawals: month.WithdrawalSum,
+			Transaction: month.Transaction,
 		}
 	}
 
@@ -61,15 +67,14 @@ func Write(w io.Writer, format Format, result simulation.CapitalProjectionResult
 
 func writeTable(w io.Writer, rows []outputRow) error {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "Month\tCapital\tDeposits\tWithdrawals")
+	fmt.Fprintln(tw, "Month\tCapital\tTransaction")
 	for _, row := range rows {
 		fmt.Fprintf(
 			tw,
-			"%d\t%s\t%s\t%s\n",
+			"%d\t%s\t%s\n",
 			row.Month,
 			formatMoney(row.Capital),
-			formatMoney(row.Deposits),
-			formatMoney(row.Withdrawals),
+			formatMoney(row.Transaction),
 		)
 	}
 	return tw.Flush()
@@ -78,15 +83,14 @@ func writeTable(w io.Writer, rows []outputRow) error {
 func writeCSV(w io.Writer, rows []outputRow) error {
 	cw := csv.NewWriter(w)
 
-	if err := cw.Write([]string{"month", "capital", "deposits", "withdrawals"}); err != nil {
+	if err := cw.Write([]string{"month", "capital", "transaction"}); err != nil {
 		return err
 	}
 	for _, row := range rows {
 		record := []string{
 			strconv.Itoa(row.Month),
 			formatMoney(row.Capital),
-			formatMoney(row.Deposits),
-			formatMoney(row.Withdrawals),
+			formatMoney(row.Transaction),
 		}
 		if err := cw.Write(record); err != nil {
 			return err
@@ -104,11 +108,10 @@ func writeYAML(w io.Writer, rows []outputRow) error {
 	for _, row := range rows {
 		if _, err := fmt.Fprintf(
 			w,
-			"  - month: %d\n    capital: %s\n    deposits: %s\n    withdrawals: %s\n",
+			"  - month: %d\n    capital: %s\n    transaction: %s\n",
 			row.Month,
 			formatMoney(row.Capital),
-			formatMoney(row.Deposits),
-			formatMoney(row.Withdrawals),
+			formatMoney(row.Transaction),
 		); err != nil {
 			return err
 		}

@@ -21,16 +21,15 @@ func constantRate(rate float64) func(int, *CapitalProjectionResult) float64 {
 
 func TestSimulate(t *testing.T) {
 	tests := []struct {
-		name                  string
-		startingCapital       float64
-		duration              int
-		interestRate          func(int, *CapitalProjectionResult) float64
-		savingsRate           func(int, *CapitalProjectionResult) float64
-		interestRateInterval  int
-		expectedCapital       []float64
-		expectedDepositSum    float64
-		expectedWithdrawalSum float64
-		expectError           bool
+		name                 string
+		startingCapital      float64
+		duration             int
+		interestRate         func(int, *CapitalProjectionResult) float64
+		savingsRate          func(int, *CapitalProjectionResult) float64
+		interestRateInterval int
+		expectedCapital      []float64
+		expectedTransactions []float64
+		expectError          bool
 	}{
 		{
 			name:                 "monthly interest",
@@ -40,6 +39,7 @@ func TestSimulate(t *testing.T) {
 			savingsRate:          constantRate(0),
 			interestRateInterval: 1,
 			expectedCapital:      []float64{1000, 1000 * (1 + annualToInterval(0.12, 1))},
+			expectedTransactions: []float64{0, 0},
 		},
 		{
 			name:                 "quarterly interest paid only at interval end",
@@ -54,6 +54,7 @@ func TestSimulate(t *testing.T) {
 				10000,
 				10000 * (1 + annualToInterval(0.12, 3)),
 			},
+			expectedTransactions: []float64{0, 0, 0, 0},
 		},
 		{
 			name:                 "deposits do not earn interest during interval",
@@ -68,7 +69,7 @@ func TestSimulate(t *testing.T) {
 				12000,
 				10000*annualToInterval(0.12, 3) + 13000,
 			},
-			expectedDepositSum: 3000,
+			expectedTransactions: []float64{0, 1000, 1000, 1000},
 		},
 		{
 			name:                 "withdrawals do not reduce interest base during interval",
@@ -83,7 +84,7 @@ func TestSimulate(t *testing.T) {
 				8000,
 				10000*annualToInterval(0.12, 3) + 7000,
 			},
-			expectedWithdrawalSum: 3000,
+			expectedTransactions: []float64{0, -1000, -1000, -1000},
 		},
 		{
 			name:                 "multiple interest intervals",
@@ -101,6 +102,7 @@ func TestSimulate(t *testing.T) {
 				10000 * (1 + annualToInterval(0.12, 3)),
 				10000 * (1 + annualToInterval(0.12, 3)) * (1 + annualToInterval(0.12, 3)),
 			},
+			expectedTransactions: []float64{0, 0, 0, 0, 0, 0, 0},
 		},
 		{
 			name:            "interest rate varies between intervals",
@@ -123,6 +125,7 @@ func TestSimulate(t *testing.T) {
 				10000 * (1 + annualToInterval(0.12, 3)),
 				10000 * (1 + annualToInterval(0.12, 3)) * (1 + annualToInterval(0.06, 3)),
 			},
+			expectedTransactions: []float64{0, 0, 0, 0, 0, 0, 0},
 		},
 		{
 			name:            "mixed deposits and withdrawals",
@@ -146,8 +149,7 @@ func TestSimulate(t *testing.T) {
 				10500,
 				10000*annualToInterval(0.12, 3) + 10700,
 			},
-			expectedDepositSum:    1200,
-			expectedWithdrawalSum: 500,
+			expectedTransactions: []float64{0, 1000, -500, 200},
 		},
 		{
 			name:                 "zero interest rate",
@@ -162,7 +164,7 @@ func TestSimulate(t *testing.T) {
 				10200,
 				10300,
 			},
-			expectedDepositSum: 300,
+			expectedTransactions: []float64{0, 100, 100, 100},
 		},
 		{
 			name:            "zero duration",
@@ -172,7 +174,6 @@ func TestSimulate(t *testing.T) {
 			expectedCapital: []float64{
 				10000,
 			},
-			expectedDepositSum: 0,
 		},
 		{
 			name:            "negative duration",
@@ -234,19 +235,19 @@ func TestSimulate(t *testing.T) {
 				)
 			}
 
-			lastMonth := result.Months[len(result.Months)-1]
+			if len(tt.expectedTransactions) != 0 {
+				if len(result.Months) != len(tt.expectedTransactions) {
+					t.Fatalf(
+						"got %d transaction entries, want %d",
+						len(result.Months),
+						len(tt.expectedTransactions),
+					)
+				}
 
-			assertAlmostEqual(
-				t,
-				lastMonth.DepositSum,
-				tt.expectedDepositSum,
-			)
-
-			assertAlmostEqual(
-				t,
-				lastMonth.WithdrawalSum,
-				tt.expectedWithdrawalSum,
-			)
+				for i, expected := range tt.expectedTransactions {
+					assertAlmostEqual(t, result.Months[i].Transaction, expected)
+				}
+			}
 		})
 	}
 }

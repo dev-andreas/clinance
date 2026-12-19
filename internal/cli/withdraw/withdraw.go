@@ -30,59 +30,94 @@ func Command() *ucli.Command {
 	}
 }
 
+type ParsedArgs struct {
+	StartingCapital  float64
+	Duration         int
+	Rates            []float64
+	RateInterval     int
+	Withdrawal       withdrawalSpec
+	Increase         float64
+	IncreaseInterval int
+	StopCriterion    args.StopCriterion
+	Format           output.Format
+}
+
 func run(_ context.Context, cmd *ucli.Command) error {
-	startingCapital, err := args.RequireAmount(cmd, "starting-capital", false)
+	in, err := parseInput(cmd)
 	if err != nil {
 		return err
+	}
+
+	result, err := Calculate(in)
+	if err != nil {
+		return err
+	}
+
+	return output.Write(cmd.Writer, in.Format, result)
+}
+
+func parseInput(cmd *ucli.Command) (ParsedArgs, error) {
+	startingCapital, err := args.RequireAmount(cmd, "starting-capital", false)
+	if err != nil {
+		return ParsedArgs{}, err
 	}
 
 	duration, err := args.RequireInterval(cmd, "duration")
 	if err != nil {
-		return err
+		return ParsedArgs{}, err
 	}
 
 	rates, rateInterval, err := args.RequireRates(cmd, "interest-rate")
 	if err != nil {
-		return err
+		return ParsedArgs{}, err
 	}
 
 	withdrawalValue, err := args.RequireString(cmd, "withdrawal")
 	if err != nil {
-		return err
+		return ParsedArgs{}, err
 	}
 	withdrawal, err := parseWithdrawal(withdrawalValue)
 	if err != nil {
-		return args.FlagError(cmd, "withdrawal", err)
+		return ParsedArgs{}, args.FlagError(cmd, "withdrawal", err)
 	}
 
 	increase, increaseInterval, err := args.ParseIncrease(cmd.String("withdrawal-increase"))
 	if err != nil {
-		return args.FlagError(cmd, "withdrawal-increase", err)
+		return ParsedArgs{}, args.FlagError(cmd, "withdrawal-increase", err)
 	}
 
-	stopTarget, stopSet, err := args.ParseStopAt(cmd.String("stop-at"))
+	stopCriterion, err := args.ParseStopAt(cmd.String("stop-at"))
 	if err != nil {
-		return args.FlagError(cmd, "stop-at", err)
+		return ParsedArgs{}, args.FlagError(cmd, "stop-at", err)
 	}
 
 	format, err := output.ParseFormat(cmd.String("format"))
 	if err != nil {
-		return args.FlagError(cmd, "format", err)
+		return ParsedArgs{}, args.FlagError(cmd, "format", err)
 	}
 
-	result, err := simulation.ProjectCapital(
-		startingCapital,
-		duration,
-		withdrawTransaction(withdrawal, increase, increaseInterval),
-		args.InterestRateSchedule(rates, rateInterval),
-		rateInterval,
-		withdrawStopCriterion(stopTarget, stopSet),
+	return ParsedArgs{
+		StartingCapital:  startingCapital,
+		Duration:         duration,
+		Rates:            rates,
+		RateInterval:     rateInterval,
+		Withdrawal:       withdrawal,
+		Increase:         increase,
+		IncreaseInterval: increaseInterval,
+		StopCriterion:    stopCriterion,
+		Format:           format,
+	}, nil
+}
+
+func Calculate(pa ParsedArgs) (simulation.CapitalProjectionResult, error) {
+	return simulation.ProjectCapital(
+		pa.StartingCapital,
+		pa.Duration,
+		withdrawTransaction(pa.Withdrawal, pa.Increase, pa.IncreaseInterval),
+		args.InterestRateSchedule(pa.Rates, pa.RateInterval),
+		pa.RateInterval,
+		withdrawStopCriterion(pa.StopCriterion),
 	)
-	if err != nil {
-		return err
-	}
-
-	return output.Write(cmd.Writer, format, result)
 }
 
 type withdrawalSpec struct {
@@ -192,9 +227,13 @@ func withdrawTransaction(spec withdrawalSpec, increase float64, increaseInterval
 	)
 }
 
-func withdrawStopCriterion(target float64, set bool) simulation.StopCriterion {
-	if !set {
+func withdrawStopCriterion(stop args.StopCriterion) simulation.StopCriterion {
+	switch v := stop.(type) {
+	case args.StopNone:
 		return simulation.NoStop()
+	case args.StopAtCapital:
+		return simulation.StopLessEquals(v.Capital)
 	}
-	return simulation.StopLessEquals(target)
+
+	return simulation.NoStop()
 }

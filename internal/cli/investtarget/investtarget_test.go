@@ -18,12 +18,14 @@ func TestCommandFlags(t *testing.T) {
 	}
 
 	wantDefaults := map[string]string{
-		"starting-capital":      "",
-		"ending-capital":        "",
-		"interest-rate":         "",
-		"contribution-interval": "1m",
-		"contribution-increase": "0%",
-		"format":                "table",
+		"starting-capital":    "",
+		"ending-capital":      "",
+		"interest-rate":       "",
+		"duration":            "",
+		"max-iterations":      "10000",
+		"investment-interval": "1m",
+		"investment-increase": "0%",
+		"format":              "investment",
 	}
 	if len(got) != len(wantDefaults) {
 		t.Fatalf("got %d flags, want %d", len(got), len(wantDefaults))
@@ -39,7 +41,7 @@ func TestCommandFlags(t *testing.T) {
 		}
 	}
 
-	for _, forbidden := range []string{"duration", "stop-at", "contribution"} {
+	for _, forbidden := range []string{"stop-at", "contribution", "contribution-interval", "contribution-increase", "investment"} {
 		if _, ok := got[forbidden]; ok {
 			t.Errorf("unexpected flag %q", forbidden)
 		}

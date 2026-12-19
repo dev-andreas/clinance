@@ -233,8 +233,7 @@ func assertSimulation(
 	duration int,
 	transaction Transaction,
 	wantCapital []float64,
-	wantDeposits float64,
-	wantWithdrawals float64,
+	wantTransactions []float64,
 ) {
 	t.Helper()
 
@@ -262,9 +261,17 @@ func assertSimulation(
 		assertAlmostEqual(t, result.Months[i].Capital, expected)
 	}
 
-	lastMonth := result.Months[len(result.Months)-1]
-	assertAlmostEqual(t, lastMonth.DepositSum, wantDeposits)
-	assertAlmostEqual(t, lastMonth.WithdrawalSum, wantWithdrawals)
+	if len(result.Months) != len(wantTransactions) {
+		t.Fatalf(
+			"got %d transaction entries, want %d",
+			len(result.Months),
+			len(wantTransactions),
+		)
+	}
+
+	for i, expected := range wantTransactions {
+		assertAlmostEqual(t, result.Months[i].Transaction, expected)
+	}
 }
 
 func TestFixedTransaction(t *testing.T) {
@@ -314,36 +321,35 @@ func TestFixedTransactionDepositsAndWithdrawalsInSimulation(t *testing.T) {
 		transaction         float64
 		transactionInterval int
 		wantCapital         []float64
-		wantDeposits        float64
-		wantWithdrawals     float64
+		wantTransactions    []float64
 	}{
 		{
 			name:                "monthly deposits",
 			transaction:         100,
 			transactionInterval: 1,
 			wantCapital:         []float64{1000, 1100, 1200, 1300},
-			wantDeposits:        300,
+			wantTransactions:    []float64{0, 100, 100, 100},
 		},
 		{
 			name:                "monthly withdrawals",
 			transaction:         -100,
 			transactionInterval: 1,
 			wantCapital:         []float64{1000, 900, 800, 700},
-			wantWithdrawals:     300,
+			wantTransactions:    []float64{0, -100, -100, -100},
 		},
 		{
 			name:                "deposits every two months",
 			transaction:         100,
 			transactionInterval: 2,
 			wantCapital:         []float64{1000, 1000, 1100, 1100, 1200},
-			wantDeposits:        200,
+			wantTransactions:    []float64{0, 0, 100, 0, 100},
 		},
 		{
 			name:                "withdrawals every two months",
 			transaction:         -100,
 			transactionInterval: 2,
 			wantCapital:         []float64{1000, 1000, 900, 900, 800},
-			wantWithdrawals:     200,
+			wantTransactions:    []float64{0, 0, -100, 0, -100},
 		},
 	}
 
@@ -355,8 +361,7 @@ func TestFixedTransactionDepositsAndWithdrawalsInSimulation(t *testing.T) {
 				len(tt.wantCapital)-1,
 				FixedTransaction(tt.transaction, tt.transactionInterval),
 				tt.wantCapital,
-				tt.wantDeposits,
-				tt.wantWithdrawals,
+				tt.wantTransactions,
 			)
 		})
 	}
@@ -460,20 +465,19 @@ func TestVariableTransactionDepositsAndWithdrawalsInSimulation(t *testing.T) {
 		name                string
 		transactionFraction float64
 		wantCapital         []float64
-		wantDeposits        float64
-		wantWithdrawals     float64
+		wantTransactions    []float64
 	}{
 		{
 			name:                "monthly deposits",
 			transactionFraction: 0.1,
 			wantCapital:         []float64{1000, 1100, 1210, 1331},
-			wantDeposits:        331,
+			wantTransactions:    []float64{0, 100, 110, 121},
 		},
 		{
 			name:                "monthly withdrawals",
 			transactionFraction: -0.1,
 			wantCapital:         []float64{1000, 900, 810, 729},
-			wantWithdrawals:     271,
+			wantTransactions:    []float64{0, -100, -90, -81},
 		},
 	}
 
@@ -485,8 +489,7 @@ func TestVariableTransactionDepositsAndWithdrawalsInSimulation(t *testing.T) {
 				len(tt.wantCapital)-1,
 				VariableTransaction(tt.transactionFraction, 1, 1),
 				tt.wantCapital,
-				tt.wantDeposits,
-				tt.wantWithdrawals,
+				tt.wantTransactions,
 			)
 		})
 	}

@@ -15,6 +15,20 @@ const (
 	DefaultTransactionInterval = 1
 )
 
+type StopCriterion interface {
+	IsStopCriterion()
+}
+
+type StopNone struct{}
+
+func (_ StopNone) IsStopCriterion() {}
+
+type StopAtCapital struct {
+	Capital float64
+}
+
+func (_ StopAtCapital) IsStopCriterion() {}
+
 // ParseInterval converts "6m" or "1y" into a number of months.
 func ParseInterval(s string) (int, error) {
 	s = strings.TrimSpace(s)
@@ -42,6 +56,16 @@ func ParseInterval(s string) (int, error) {
 	}
 
 	return n * multiplier, nil
+}
+
+// ParsePositiveInt parses a strictly positive whole number.
+func ParsePositiveInt(s string) (int, error) {
+	s = strings.TrimSpace(s)
+	n, err := strconv.Atoi(s)
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("invalid value %q: expected a positive whole number", s)
+	}
+	return n, nil
 }
 
 // ParseAmount parses a money value. When allowZero is false the value must be
@@ -138,22 +162,22 @@ func ParseIncrease(s string) (float64, int, error) {
 }
 
 // ParseStopAt parses "none" or "capital:<amount>".
-func ParseStopAt(s string) (float64, bool, error) {
+func ParseStopAt(s string) (StopCriterion, error) {
 	s = strings.TrimSpace(s)
 	if s == "none" {
-		return 0, false, nil
+		return StopNone{}, nil
 	}
 
 	kind, value, ok := strings.Cut(s, ":")
-	if !ok || kind != "capital" {
-		return 0, false, fmt.Errorf("invalid stop condition %q: expected none or capital:<amount>", s)
+	if !ok || kind == "capital" {
+		target, err := ParseAmount(value, true)
+		if err != nil {
+			return StopNone{}, err
+		}
+		return StopAtCapital{target}, nil
 	}
 
-	target, err := ParseAmount(value, true)
-	if err != nil {
-		return 0, false, err
-	}
-	return target, true, nil
+	return StopNone{}, fmt.Errorf("invalid stop condition: %q", s)
 }
 
 // InterestRateSchedule returns the annual rate for a given month.

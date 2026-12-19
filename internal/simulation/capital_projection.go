@@ -8,8 +8,7 @@ import (
 // CapitalProjectionMonth is the simulated end state of a month
 type CapitalProjectionMonth struct {
 	Capital       float64
-	DepositSum    float64
-	WithdrawalSum float64
+	Transaction   float64
 }
 
 type CapitalProjectionResult struct {
@@ -52,7 +51,7 @@ func ProjectCapital(
 
 	simulationResult := CapitalProjectionResult{
 		Months: []CapitalProjectionMonth{
-			{startingCapital, 0, 0},
+			{startingCapital, 0},
 		},
 	}
 
@@ -63,9 +62,6 @@ func ProjectCapital(
 		t := transaction(month, &simulationResult)
 
 		monthStart := simulationResult.Months[month]
-
-		depositSum := monthStart.DepositSum + math.Max(0, t)
-		withdrawalSum := monthStart.WithdrawalSum - math.Min(0, t)
 
 		// Apply monthly savings/withdrawals.
 		capital := monthStart.Capital + t
@@ -88,8 +84,7 @@ func ProjectCapital(
 
 		monthEnd := CapitalProjectionMonth{
 			Capital:       capital,
-			DepositSum:    depositSum,
-			WithdrawalSum: withdrawalSum,
+			Transaction:    t,
 		}
 
 		simulationResult.Months = append(
