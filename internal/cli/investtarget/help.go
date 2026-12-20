@@ -54,8 +54,8 @@ Optional arguments:
         <number>%:<interval>  increase at a custom interval, e.g. 1%:6m
 
   --format <output-format>
-      Output format (default: investment):
-        investment            the required investment per investment interval
+      Output format (default: value):
+        value                 the required investment per investment interval
         table, csv, yaml      full projection history, including the
                               investment per month
 

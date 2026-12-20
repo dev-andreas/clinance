@@ -40,8 +40,8 @@ Tools:
 # Calculate the monthly investment needed to reach 100000 in 10 years
 ./clinance invest-target --starting-capital 1000 --ending-capital 100000 --interest-rate 5% --duration 10y
 
-# Calculate the monthly withdrawal needed to end with 0
-./clinance withdraw-target --starting-capital 100000 --ending-capital 0 --interest-rate 3% --withdrawal-mode abs
+# Calculate the monthly withdrawal needed to end with 0 after 30 years
+./clinance withdraw-target --starting-capital 100000 --ending-capital 0 --interest-rate 3% --duration 30y --withdrawal-mode abs
 ```
 
 For full argument details (required/optional, defaults, accepted formats), run `./clinance help <tool>`.

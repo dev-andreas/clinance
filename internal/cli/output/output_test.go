@@ -74,9 +74,9 @@ func TestWriteOutputTable(t *testing.T) {
 	}
 }
 
-func TestWriteInvestment(t *testing.T) {
+func TestWriteValue(t *testing.T) {
 	var buf bytes.Buffer
-	if err := WriteInvestment(&buf, 123.456); err != nil {
+	if err := WriteValue(&buf, 123.456); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if got, want := buf.String(), "123.46\n"; got != want {
@@ -85,7 +85,7 @@ func TestWriteInvestment(t *testing.T) {
 }
 
 func TestParseFormat(t *testing.T) {
-	for _, input := range []string{"table", "csv", "yaml", "investment"} {
+	for _, input := range []string{"table", "csv", "yaml", "value"} {
 		got, err := ParseFormat(input)
 		if err != nil {
 			t.Fatalf("ParseFormat(%q) unexpected error: %v", input, err)

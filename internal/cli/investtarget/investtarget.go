@@ -27,7 +27,7 @@ func Command() *ucli.Command {
 			&ucli.StringFlag{Name: "max-iterations", Usage: "Maximum calculation attempts before giving up", Value: defaultMaxIterations},
 			&ucli.StringFlag{Name: "investment-interval", Usage: "Investment interval (<number>y or <number>m)", Value: "1m"},
 			&ucli.StringFlag{Name: "investment-increase", Usage: "Investment increase", Value: "0%"},
-			&ucli.StringFlag{Name: "format", Usage: "Output format", Value: "investment"},
+			&ucli.StringFlag{Name: "format", Usage: "Output format", Value: "value"},
 		},
 		Action: run,
 	}
@@ -57,8 +57,8 @@ func run(_ context.Context, cmd *ucli.Command) error {
 		return err
 	}
 
-	if in.Format == output.FormatInvestment {
-		return output.WriteInvestment(cmd.Writer, investment)
+	if in.Format == output.FormatValue {
+		return output.WriteValue(cmd.Writer, investment)
 	}
 
 	return output.Write(cmd.Writer, in.Format, *result)

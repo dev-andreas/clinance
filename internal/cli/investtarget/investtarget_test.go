@@ -25,7 +25,7 @@ func TestCommandFlags(t *testing.T) {
 		"max-iterations":      "10000",
 		"investment-interval": "1m",
 		"investment-increase": "0%",
-		"format":              "investment",
+		"format":              "value",
 	}
 	if len(got) != len(wantDefaults) {
 		t.Fatalf("got %d flags, want %d", len(got), len(wantDefaults))

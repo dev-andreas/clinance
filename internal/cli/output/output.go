@@ -14,25 +14,25 @@ import (
 type Format string
 
 const (
-	FormatTable      Format = "table"
-	FormatCSV        Format = "csv"
-	FormatYAML       Format = "yaml"
-	FormatInvestment Format = "investment"
+	FormatTable Format = "table"
+	FormatCSV   Format = "csv"
+	FormatYAML  Format = "yaml"
+	FormatValue Format = "value"
 )
 
 func ParseFormat(s string) (Format, error) {
 	format := Format(strings.TrimSpace(s))
 	switch format {
-	case FormatTable, FormatCSV, FormatYAML, FormatInvestment:
+	case FormatTable, FormatCSV, FormatYAML, FormatValue:
 		return format, nil
 	default:
-		return "", fmt.Errorf("invalid output format %q: expected table, csv, yaml or investment", s)
+		return "", fmt.Errorf("invalid output format %q: expected table, csv, yaml or value", s)
 	}
 }
 
-// WriteInvestment writes a single monetary value, e.g. the required
-// investment per period returned by a target calculation.
-func WriteInvestment(w io.Writer, value float64) error {
+// WriteValue writes a single monetary value, e.g. the result of a target
+// calculation.
+func WriteValue(w io.Writer, value float64) error {
 	_, err := fmt.Fprintln(w, formatMoney(value))
 	return err
 }

@@ -219,12 +219,25 @@ func TestRunUsageErrors(t *testing.T) {
 			wantHelp:   "Tool: withdraw-target",
 		},
 		{
+			name: "withdraw-target missing duration",
+			args: []string{
+				"withdraw-target",
+				"--starting-capital", "1000",
+				"--ending-capital", "0",
+				"--interest-rate", "3%",
+				"--withdrawal-mode", "abs",
+			},
+			wantStderr: "missing required flag --duration",
+			wantHelp:   "Tool: withdraw-target",
+		},
+		{
 			name: "withdraw-target invalid withdrawal mode",
 			args: []string{
 				"withdraw-target",
 				"--starting-capital", "1000",
 				"--ending-capital", "0",
 				"--interest-rate", "3%",
+				"--duration", "1y",
 				"--withdrawal-mode", "rel:4%",
 			},
 			wantStderr: "--withdrawal-mode",
@@ -237,6 +250,7 @@ func TestRunUsageErrors(t *testing.T) {
 				"--starting-capital", "1000",
 				"--ending-capital", "0",
 				"--interest-rate", "3%",
+				"--duration", "1y",
 				"--withdrawal-mode", "abs",
 				"--format", "json",
 			},
@@ -264,40 +278,62 @@ func TestRunUsageErrors(t *testing.T) {
 	}
 }
 
-func TestRunTargetToolsParseValidArguments(t *testing.T) {
-	tests := []struct {
-		name       string
-		args       []string
-		wantStderr string
-	}{
-		{
-			name: "withdraw-target",
-			args: []string{
-				"withdraw-target",
-				"--starting-capital", "100000",
-				"--ending-capital", "0",
-				"--interest-rate", "3%",
-				"--withdrawal-mode", "rel:1m:1y",
-				"--withdrawal-increase", "2%",
-				"--format", "yaml",
-			},
-			wantStderr: "withdraw-target: calculation not implemented",
-		},
+func TestRunWithdrawTargetDefaultWithdrawal(t *testing.T) {
+	code, out, errOut := runCLI(
+		"withdraw-target",
+		"--starting-capital", "1000",
+		"--ending-capital", "0",
+		"--interest-rate", "0%",
+		"--duration", "10m",
+		"--withdrawal-mode", "abs",
+	)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
 	}
+	if got, want := out, "100.00\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			code, _, errOut := runCLI(tt.args...)
-			if code != 1 {
-				t.Fatalf("exit code = %d, want 1 (stderr: %s)", code, errOut)
-			}
-			if !strings.Contains(errOut, tt.wantStderr) {
-				t.Errorf("stderr does not contain %q:\n%s", tt.wantStderr, errOut)
-			}
-			if strings.Contains(errOut, "missing required flag") {
-				t.Errorf("arguments were not parsed as valid:\n%s", errOut)
-			}
-		})
+func TestRunWithdrawTargetRejectsNegativeWithdrawal(t *testing.T) {
+	code, out, errOut := runCLI(
+		"withdraw-target",
+		"--starting-capital", "1000",
+		"--ending-capital", "2000",
+		"--interest-rate", "0%",
+		"--duration", "10m",
+		"--withdrawal-mode", "abs",
+	)
+	if code != 1 {
+		t.Fatalf("exit code = %d, want 1 (stdout: %s)", code, out)
+	}
+	if out != "" {
+		t.Errorf("expected no output, got %q", out)
+	}
+	if !strings.Contains(errOut, "target ending capital") {
+		t.Errorf("unexpected stderr:\n%s", errOut)
+	}
+}
+
+func TestRunWithdrawTargetCSV(t *testing.T) {
+	code, out, errOut := runCLI(
+		"withdraw-target",
+		"--starting-capital", "1000",
+		"--ending-capital", "500",
+		"--interest-rate", "0%",
+		"--duration", "10m",
+		"--withdrawal-mode", "abs",
+		"--format", "csv",
+	)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) == 0 || lines[0] != "month,capital,transaction" {
+		t.Fatalf("unexpected CSV output:\n%s", out)
+	}
+	if lines[len(lines)-1] != "10,500.00,-50.00" {
+		t.Errorf("last row = %q", lines[len(lines)-1])
 	}
 }
 
