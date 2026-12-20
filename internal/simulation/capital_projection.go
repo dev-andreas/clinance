@@ -18,13 +18,13 @@ type CapitalProjectionResult struct {
 // Simulate calculates the development of capital over time.
 //
 // Assumptions:
-//   - interestRate returns the effective annual interest rate for the given month.
-//   - interestRateInterval specifies the number of months between interest payments.
+//   - interestRate returns the effective annual interest rate when interest is
+//     paid for the given month, and 0 for months without an interest payment.
 //   - transactions returns the deposit / withdrawal amount for the given month.
 //   - Deposit and withdrawals are applied at the end of each month.
-//   - Interest is calculated and paid only at the end of each interestRateInterval.
+//   - Interest is calculated and paid whenever interestRate returns a non-zero rate.
 //   - Interest is calculated exclusively on the capital at the beginning
-//     of the interestRateInterval. Deposits and withdrawals during the interval do not
+//     of the interest interval. Deposits and withdrawals during the interval do not
 //     affect the interest calculation.
 //   - Interest is converted from an effective annual rate to an effective
 //     rate for the corresponding interval.
@@ -37,16 +37,11 @@ func ProjectCapital(
 	duration int,
 	transaction Transaction, // deposit / withdrawal per month
 	interestRate InterestRate, // annual effective interest rate
-	interestRateInterval int, // multiple of a month
 	stopCriterion StopCriterion, // criterion to stop at the end of the month
 ) (CapitalProjectionResult, error) {
 
 	if duration <= 0 {
 		return CapitalProjectionResult{}, fmt.Errorf("%w: must be greater than 0", ErrInvalidDuration)
-	}
-
-	if interestRateInterval <= 0 {
-		return CapitalProjectionResult{}, fmt.Errorf("%w: must be greater than 0", ErrInvalidInterestRateInterval)
 	}
 
 	simulationResult := CapitalProjectionResult{
@@ -55,8 +50,7 @@ func ProjectCapital(
 		},
 	}
 
-	// Capital at the beginning of the current interest interval.
-	intervalStartingCapital := startingCapital
+	lastInterestMonth := -1
 
 	for month := range duration {
 		t := transaction(month, &simulationResult)
@@ -66,20 +60,18 @@ func ProjectCapital(
 		// Apply monthly savings/withdrawals.
 		capital := monthStart.Capital + t
 
-		// Pay interest only at the end of the interval.
-		if (month+1)%interestRateInterval == 0 {
-			annualRate := interestRate(month, &simulationResult)
+		annualRate := interestRate(month, &simulationResult)
 
+		if annualRate != 0 {
 			// Convert annual effective interest rate to the
 			// corresponding effective rate for the interval.
-			intervalRate := annualToInterval(annualRate, interestRateInterval)
+			intervalRate := annualToInterval(annualRate, month-lastInterestMonth)
 
 			// Interest applies only to capital present at the
 			// beginning of the interval.
-			capital += intervalStartingCapital * intervalRate
+			capital += simulationResult.Months[lastInterestMonth+1].Capital * intervalRate
 
-			// Start the next interval with the resulting capital.
-			intervalStartingCapital = capital
+			lastInterestMonth = month
 		}
 
 		monthEnd := CapitalProjectionMonth{

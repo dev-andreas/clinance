@@ -5,10 +5,29 @@ import "testing"
 func TestFixedInterestRateReturnsRateForEveryMonth(t *testing.T) {
 	const rate = 0.0375
 
-	interestRate := FixedInterestRate(rate)
+	interestRate := FixedInterestRate(rate, 1)
 	sr := &CapitalProjectionResult{}
 
 	for _, month := range []int{0, 1, 11, 12, 120} {
+		if got := interestRate(month, sr); got != rate {
+			t.Errorf("month %d: got %v, want %v", month, got, rate)
+		}
+	}
+}
+
+func TestFixedInterestRateReturnsRateForEveryThreeMonths(t *testing.T) {
+	const rate = 0.0375
+
+	interestRate := FixedInterestRate(rate, 3)
+	sr := &CapitalProjectionResult{}
+
+	for _, month := range []int{0, 1, 3, 4, 6, 7} {
+		if got := interestRate(month, sr); got != 0 {
+			t.Errorf("month %d: got %v, want %v", month, got, rate)
+		}
+	}
+
+	for _, month := range []int{2, 5, 8} {
 		if got := interestRate(month, sr); got != rate {
 			t.Errorf("month %d: got %v, want %v", month, got, rate)
 		}
@@ -20,8 +39,7 @@ func TestFixedInterestRateWithSimulation(t *testing.T) {
 		1000,
 		12,
 		FixedTransaction(0, 1),
-		FixedInterestRate(0.06),
-		12,
+		FixedInterestRate(0.06, 12),
 		NoStop(),
 	)
 	if err != nil {
@@ -33,6 +51,25 @@ func TestFixedInterestRateWithSimulation(t *testing.T) {
 	}
 
 	assertAlmostEqual(t, result.Months[12].Capital, 1060)
+}
+
+func TestFixedInterestRateWithSimulationTwoYears(t *testing.T) {
+	result, err := ProjectCapital(
+		1000,
+		24,
+		FixedTransaction(0, 1),
+		FixedInterestRate(0.06, 12),
+		NoStop(),
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(result.Months) != 25 {
+		t.Fatalf("got %d months, want 13", len(result.Months))
+	}
+
+	assertAlmostEqual(t, result.Months[24].Capital, 1123.6)
 }
 
 func TestNoStop(t *testing.T) {
@@ -114,8 +151,7 @@ func TestStopGreaterEqualsStopsSimulation(t *testing.T) {
 		1000,
 		12,
 		FixedTransaction(100, 1),
-		FixedInterestRate(0),
-		1,
+		FixedInterestRate(0, 1),
 		StopGreaterEquals(1300),
 	)
 	if err != nil {
@@ -189,8 +225,7 @@ func TestStopLessEqualsStopsSimulation(t *testing.T) {
 		1000,
 		12,
 		FixedTransaction(-100, 1),
-		FixedInterestRate(0),
-		1,
+		FixedInterestRate(0, 1),
 		StopLessEquals(700),
 	)
 	if err != nil {
@@ -241,8 +276,7 @@ func assertSimulation(
 		startingCapital,
 		duration,
 		transaction,
-		FixedInterestRate(0),
-		1,
+		FixedInterestRate(0, 1),
 		NoStop(),
 	)
 	if err != nil {

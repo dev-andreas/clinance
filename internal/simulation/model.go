@@ -19,8 +19,26 @@ type StopCriterion = func(*CapitalProjectionResult) bool
 // Interest rate helpers 
 
 // FixedInterestRate applies a fixed interest rate over the entire simulation duration.
-func FixedInterestRate(rate float64) InterestRate {
-	return func(int, *CapitalProjectionResult) float64 { return rate }
+func FixedInterestRate(rate float64, interval int) InterestRate {
+	return func(month int, _ *CapitalProjectionResult) float64 {
+		if (month+1)%interval == 0 {
+			return rate
+		}
+		return 0
+	}
+}
+
+func InterestRateArray(rates []float64, interval int) InterestRate {
+	return func(month int, _ *CapitalProjectionResult) float64 {
+		if (month+1)%interval == 0 {
+			index := month / interval
+			if index >= len(rates) {
+				index = len(rates) - 1
+			}
+			return rates[index]
+		}
+		return 0
+	}
 }
 
 // Transaction helpers 
