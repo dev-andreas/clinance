@@ -8,10 +8,10 @@ import (
 	"io"
 
 	"github.com/dev-andreas/clinance/internal/cli/args"
-	"github.com/dev-andreas/clinance/internal/cli/invest"
-	"github.com/dev-andreas/clinance/internal/cli/investtarget"
-	"github.com/dev-andreas/clinance/internal/cli/withdraw"
-	"github.com/dev-andreas/clinance/internal/cli/withdrawtarget"
+	"github.com/dev-andreas/clinance/internal/cli/tool/invest"
+	"github.com/dev-andreas/clinance/internal/cli/tool/investtarget"
+	"github.com/dev-andreas/clinance/internal/cli/tool/withdraw"
+	"github.com/dev-andreas/clinance/internal/cli/tool/withdrawtarget"
 	ucli "github.com/urfave/cli/v3"
 )
 

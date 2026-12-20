@@ -114,8 +114,7 @@ func Calculate(pa ParsedArgs) (simulation.CapitalProjectionResult, error) {
 		pa.StartingCapital,
 		pa.Duration,
 		withdrawTransaction(pa.Withdrawal, pa.Increase, pa.IncreaseInterval),
-		args.InterestRateSchedule(pa.Rates, pa.RateInterval),
-		pa.RateInterval,
+		simulation.InterestRateArray(pa.Rates, pa.RateInterval),
 		withdrawStopCriterion(pa.StopCriterion),
 	)
 }

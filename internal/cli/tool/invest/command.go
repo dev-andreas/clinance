@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/dev-andreas/clinance/internal/business"
 	"github.com/dev-andreas/clinance/internal/cli/args"
 	"github.com/dev-andreas/clinance/internal/cli/output"
 	"github.com/dev-andreas/clinance/internal/simulation"
@@ -29,17 +30,13 @@ func Command() *ucli.Command {
 	}
 }
 
-type ParsedArgs struct {
-	StartingCapital      float64
-	Duration             int
-	Rates                []float64
-	RateInterval         int
-	Contribution         float64
-	ContributionInterval int
-	Increase             float64
-	IncreaseInterval     int
-	StopCriterion        args.StopCriterion
-	Format               output.Format
+type input struct {
+	startingCapital float64
+	duration        int
+	investment      business.Investment
+	interestRate    business.InterestRate
+	stopCriterion   args.StopCriterion
+	format          output.Format
 }
 
 func run(_ context.Context, cmd *ucli.Command) error {
@@ -48,65 +45,77 @@ func run(_ context.Context, cmd *ucli.Command) error {
 		return err
 	}
 
-	result, err := Calculate(in)
+	result, err := business.ProjectInvestment(
+		in.startingCapital,
+		in.duration,
+		in.investment,
+		in.interestRate,
+		stopCriterion(in.stopCriterion),
+	)
 	if err != nil {
 		return err
 	}
 
-	return output.Write(cmd.Writer, in.Format, result)
+	return output.Write(cmd.Writer, in.format, result)
 }
 
-func parseInput(cmd *ucli.Command) (ParsedArgs, error) {
+func parseInput(cmd *ucli.Command) (input, error) {
 	startingCapital, err := args.RequireAmount(cmd, "starting-capital", false)
 	if err != nil {
-		return ParsedArgs{}, err
+		return input{}, err
 	}
 
 	duration, err := args.RequireInterval(cmd, "duration")
 	if err != nil {
-		return ParsedArgs{}, err
+		return input{}, err
 	}
 
 	rates, rateInterval, err := args.RequireRates(cmd, "interest-rate")
 	if err != nil {
-		return ParsedArgs{}, err
+		return input{}, err
 	}
 
-	contributionValue, err := args.RequireString(cmd, "investment")
+	investmentValue, err := args.RequireString(cmd, "investment")
 	if err != nil {
-		return ParsedArgs{}, err
+		return input{}, err
 	}
-	contribution, contributionInterval, err := parseContribution(contributionValue)
+	investment, investmentInterval, err := parseContribution(investmentValue)
 	if err != nil {
-		return ParsedArgs{}, args.FlagError(cmd, "investment", err)
+		return input{}, args.FlagError(cmd, "investment", err)
 	}
 
 	increase, increaseInterval, err := args.ParseIncrease(cmd.String("investment-increase"))
 	if err != nil {
-		return ParsedArgs{}, args.FlagError(cmd, "investment-increase", err)
+		return input{}, args.FlagError(cmd, "investment-increase", err)
 	}
 
 	stopCriterion, err := args.ParseStopAt(cmd.String("stop-at"))
 	if err != nil {
-		return ParsedArgs{}, args.FlagError(cmd, "stop-at", err)
+		return input{}, args.FlagError(cmd, "stop-at", err)
 	}
 
 	format, err := output.ParseFormat(cmd.String("format"))
 	if err != nil {
-		return ParsedArgs{}, args.FlagError(cmd, "format", err)
+		return input{}, args.FlagError(cmd, "format", err)
 	}
 
-	return ParsedArgs{
-		startingCapital,
-		duration,
-		rates,
-		rateInterval,
-		contribution,
-		contributionInterval,
-		increase,
-		increaseInterval,
-		stopCriterion,
-		format,
+	return input{
+		startingCapital: startingCapital,
+		duration:        duration,
+		investment: business.Investment{
+			InvestmentWithoutQuantity: business.InvestmentWithoutQuantity{
+				Interval:         investmentInterval,
+				Increase:         increase,
+				IncreaseInterval: increaseInterval,
+			},
+			Quantity: investment,
+		},
+		interestRate: business.InterestRate{
+			Rates:    rates,
+			Interval: rateInterval,
+		},
+		stopCriterion: stopCriterion,
+		format:        format,
 	}, nil
 }
 
@@ -130,26 +139,7 @@ func parseContribution(s string) (float64, int, error) {
 	return amount, interval, nil
 }
 
-func Calculate(pa ParsedArgs) (simulation.CapitalProjectionResult, error) {
-	return simulation.ProjectCapital(
-		pa.StartingCapital,
-		pa.Duration,
-		investTransaction(pa.Contribution, pa.ContributionInterval, pa.Increase, pa.IncreaseInterval),
-		args.InterestRateSchedule(pa.Rates, pa.RateInterval),
-		pa.RateInterval,
-		investStopCriterion(pa.StopCriterion),
-	)
-}
-
-func investTransaction(amount float64, interval int, increase float64, increaseInterval int) simulation.Transaction {
-	if increase == 0 {
-		return simulation.FixedTransaction(amount, interval)
-	}
-	return simulation.FixedTransactionWithExponentialGrowth(amount, interval, increase, increaseInterval)
-}
-
-func investStopCriterion(stop args.StopCriterion) simulation.StopCriterion {
-
+func stopCriterion(stop args.StopCriterion) simulation.StopCriterion {
 	switch v := stop.(type) {
 	case args.StopNone:
 		return simulation.NoStop()

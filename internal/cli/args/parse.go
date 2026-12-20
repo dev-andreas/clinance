@@ -5,8 +5,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-
-	"github.com/dev-andreas/clinance/internal/simulation"
 )
 
 const (
@@ -178,21 +176,4 @@ func ParseStopAt(s string) (StopCriterion, error) {
 	}
 
 	return StopNone{}, fmt.Errorf("invalid stop condition: %q", s)
-}
-
-// InterestRateSchedule returns the annual rate for a given month.
-// Rates are consumed one per interest interval; the last rate is reused once
-// the list is exhausted.
-func InterestRateSchedule(rates []float64, interval int) simulation.InterestRate {
-	if len(rates) == 1 {
-		return simulation.FixedInterestRate(rates[0])
-	}
-
-	return func(month int, _ *simulation.CapitalProjectionResult) float64 {
-		index := month / interval
-		if index >= len(rates) {
-			index = len(rates) - 1
-		}
-		return rates[index]
-	}
 }

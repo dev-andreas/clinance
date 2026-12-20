@@ -8,19 +8,12 @@ import (
 )
 
 var (
-	// ErrInvalidArgument indicates invalid bracket, tolerance or iteration limit.
 	ErrInvalidArgument = errors.New("invalid argument")
-	// ErrNoSignChange indicates that f does not change sign over the interval,
-	// so no root is guaranteed to lie inside it.
 	ErrNoSignChange = errors.New("function does not change sign over interval")
-	// ErrNotConverged indicates that the iteration limit was reached first.
 	ErrNotConverged = errors.New("did not converge within iteration limit")
 )
 
 // FloatFunc is a one-dimensional function whose root is searched.
-// It may fail, e.g. because an underlying simulation rejects its input.
-// To solve for one argument of a multi-argument function, bind the other
-// arguments in a closure.
 type FloatFunc [T any]func(x float64) (float64, T, error)
 
 // Bisect finds an x in [lo, hi] with f(x) ≈ 0 using the bisection method.
@@ -72,13 +65,14 @@ func Bisect[T any](f FloatFunc[T], lo, hi, tolerance float64, maxIterations int)
 		mid := lo + (hi-lo)/2 // avoids overflow of lo+hi
 		fMid, t, err := eval(f, mid)
 
+		if err != nil {
+			return 0, zero, err
+		}
+
 		if hi-lo <= tolerance {
 			return lo + (hi-lo)/2, t, nil
 		}
 
-		if err != nil {
-			return 0, zero, err
-		}
 		if fMid == 0 {
 			return mid, t, nil
 		}
