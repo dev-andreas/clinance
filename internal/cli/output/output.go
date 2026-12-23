@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/dev-andreas/clinance/internal/simulation"
+	"github.com/dev-andreas/clinance/internal/projection"
 )
 
 type Format string
@@ -43,7 +43,7 @@ type outputRow struct {
 	Transaction float64
 }
 
-func Write(w io.Writer, format Format, result simulation.CapitalProjectionResult) error {
+func Write(w io.Writer, format Format, result projection.CapitalProjectionResult) error {
 	rows := make([]outputRow, len(result.Months))
 	for i, month := range result.Months {
 		rows[i] = outputRow{

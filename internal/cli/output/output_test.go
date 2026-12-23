@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dev-andreas/clinance/internal/simulation"
+	"github.com/dev-andreas/clinance/internal/projection"
 )
 
-func sampleResult() simulation.CapitalProjectionResult {
-	return simulation.CapitalProjectionResult{
-		Months: []simulation.CapitalProjectionMonth{
+func sampleResult() projection.CapitalProjectionResult {
+	return projection.CapitalProjectionResult{
+		Months: []projection.CapitalProjectionMonth{
 			{Capital: 1000},
 			{Capital: 1100, Transaction: 100},
 			{Capital: 1050, Transaction: -50},

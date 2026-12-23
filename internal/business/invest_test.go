@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/dev-andreas/clinance/internal/simulation"
+	"github.com/dev-andreas/clinance/internal/projection"
 )
 
 func almostEqual(got, want, tol float64) bool {
@@ -21,7 +21,7 @@ func TestProjectInvestment_UsesFixedTransactionWhenIncreaseIsZero(t *testing.T) 
 			Quantity:                  100,
 		},
 		InterestRate{Rates: []float64{0}, Interval: 12},
-		simulation.NoStop(),
+		projection.NoStop(),
 	)
 	if err != nil {
 		t.Fatalf("ProjectInvestment() error = %v", err)
@@ -50,7 +50,7 @@ func TestProjectInvestment_UsesGrowingTransactionWhenIncreaseIsSet(t *testing.T)
 			Quantity:                  100,
 		},
 		InterestRate{Rates: []float64{0}, Interval: 12},
-		simulation.NoStop(),
+		projection.NoStop(),
 	)
 	if err != nil {
 		t.Fatalf("ProjectInvestment() error = %v", err)
@@ -73,7 +73,7 @@ func TestProjectInvestment_UsesTieredRates(t *testing.T) {
 		24,
 		Investment{Interval: 1, Quantity: 0},
 		InterestRate{Rates: []float64{0.10, 0.20}, Interval: 12}, // 10% first year, 20% after
-		simulation.NoStop(),
+		projection.NoStop(),
 	)
 	if err != nil {
 		t.Fatalf("ProjectInvestment() error = %v", err)
@@ -95,7 +95,7 @@ func TestProjectInvestment_PassesStopCriterion(t *testing.T) {
 		120,
 		Investment{Interval: 1, Quantity: 100},
 		InterestRate{Rates: []float64{0}, Interval: 12},
-		simulation.StopGreaterEquals(250),
+		projection.StopGreaterEquals(250),
 	)
 	if err != nil {
 		t.Fatalf("ProjectInvestment() error = %v", err)
@@ -191,7 +191,7 @@ func TestFindInvestmentTarget_WithGrowingContributions(t *testing.T) {
 	}
 
 	// Contract check: the returned amount produces the returned/target end capital.
-	check, err := ProjectInvestment(1000, 120, Investment{InvestmentWithoutQuantity: inv, Quantity: amount}, ir, simulation.NoStop())
+	check, err := ProjectInvestment(1000, 120, Investment{InvestmentWithoutQuantity: inv, Quantity: amount}, ir, projection.NoStop())
 	if err != nil {
 		t.Fatalf("ProjectInvestment() error = %v", err)
 	}
@@ -207,7 +207,7 @@ func TestFindInvestmentTarget_PropagatesInvalidDuration(t *testing.T) {
 		InterestRate{Rates: []float64{0}, Interval: 12},
 		100, 1e-9,
 	)
-	if !errors.Is(err, simulation.ErrInvalidDuration) {
+	if !errors.Is(err, projection.ErrInvalidDuration) {
 		t.Fatalf("error = %v, want ErrInvalidDuration", err)
 	}
 }

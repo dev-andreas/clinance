@@ -7,7 +7,7 @@ import (
 
 	"github.com/dev-andreas/clinance/internal/cli/args"
 	"github.com/dev-andreas/clinance/internal/cli/output"
-	"github.com/dev-andreas/clinance/internal/simulation"
+	"github.com/dev-andreas/clinance/internal/projection"
 	ucli "github.com/urfave/cli/v3"
 )
 
@@ -109,12 +109,12 @@ func parseInput(cmd *ucli.Command) (ParsedArgs, error) {
 	}, nil
 }
 
-func Calculate(pa ParsedArgs) (simulation.CapitalProjectionResult, error) {
-	return simulation.ProjectCapital(
+func Calculate(pa ParsedArgs) (projection.CapitalProjectionResult, error) {
+	return projection.ProjectCapital(
 		pa.StartingCapital,
 		pa.Duration,
 		withdrawTransaction(pa.Withdrawal, pa.Increase, pa.IncreaseInterval),
-		simulation.InterestRateArray(pa.Rates, pa.RateInterval),
+		projection.InterestRateArray(pa.Rates, pa.RateInterval),
 		withdrawStopCriterion(pa.StopCriterion),
 	)
 }
@@ -196,7 +196,7 @@ func parseWithdrawal(s string) (withdrawalSpec, error) {
 	}
 }
 
-func withdrawTransaction(spec withdrawalSpec, increase float64, increaseInterval int) simulation.Transaction {
+func withdrawTransaction(spec withdrawalSpec, increase float64, increaseInterval int) projection.Transaction {
 	if spec.relative {
 		// The percentage is per reference period (e.g. 4% per year), while the
 		// simulation applies the fraction on every withdrawal. Spread it across
@@ -204,9 +204,9 @@ func withdrawTransaction(spec withdrawalSpec, increase float64, increaseInterval
 		fraction := spec.fraction * float64(spec.interval) / float64(spec.reference)
 
 		if increase == 0 {
-			return simulation.VariableTransaction(-fraction, spec.interval, spec.reference)
+			return projection.VariableTransaction(-fraction, spec.interval, spec.reference)
 		}
-		return simulation.VariableTransactionWithExponentialGrowth(
+		return projection.VariableTransactionWithExponentialGrowth(
 			-fraction,
 			spec.interval,
 			spec.reference,
@@ -216,9 +216,9 @@ func withdrawTransaction(spec withdrawalSpec, increase float64, increaseInterval
 	}
 
 	if increase == 0 {
-		return simulation.FixedTransaction(-spec.amount, spec.interval)
+		return projection.FixedTransaction(-spec.amount, spec.interval)
 	}
-	return simulation.FixedTransactionWithExponentialGrowth(
+	return projection.FixedTransactionWithExponentialGrowth(
 		-spec.amount,
 		spec.interval,
 		increase,
@@ -226,13 +226,13 @@ func withdrawTransaction(spec withdrawalSpec, increase float64, increaseInterval
 	)
 }
 
-func withdrawStopCriterion(stop args.StopCriterion) simulation.StopCriterion {
+func withdrawStopCriterion(stop args.StopCriterion) projection.StopCriterion {
 	switch v := stop.(type) {
 	case args.StopNone:
-		return simulation.NoStop()
+		return projection.NoStop()
 	case args.StopAtCapital:
-		return simulation.StopLessEquals(v.Capital)
+		return projection.StopLessEquals(v.Capital)
 	}
 
-	return simulation.NoStop()
+	return projection.NoStop()
 }

@@ -2,7 +2,7 @@ package business
 
 import (
 	"github.com/dev-andreas/clinance/internal/numeric"
-	"github.com/dev-andreas/clinance/internal/simulation"
+	"github.com/dev-andreas/clinance/internal/projection"
 )
 
 // InterestRate describes annual effective interest rates paid every Interval
@@ -37,9 +37,9 @@ func ProjectInvestment(
 	duration int,
 	inv Investment,
 	ir InterestRate,
-	sc simulation.StopCriterion,
-) (simulation.CapitalProjectionResult, error) {
-	return simulation.ProjectCapital(
+	sc projection.StopCriterion,
+) (projection.CapitalProjectionResult, error) {
+	return projection.ProjectCapital(
 		startingCapital,
 		duration,
 		getInvestTransaction(inv),
@@ -48,18 +48,18 @@ func ProjectInvestment(
 	)
 }
 
-func getInvestTransaction(i Investment) simulation.Transaction {
+func getInvestTransaction(i Investment) projection.Transaction {
 	if i.Increase == 0 {
-		return simulation.FixedTransaction(i.Quantity, i.Interval)
+		return projection.FixedTransaction(i.Quantity, i.Interval)
 	}
-	return simulation.FixedTransactionWithExponentialGrowth(i.Quantity, i.Interval, i.Increase, i.IncreaseInterval)
+	return projection.FixedTransactionWithExponentialGrowth(i.Quantity, i.Interval, i.Increase, i.IncreaseInterval)
 }
 
-func getInterestRate(i InterestRate) simulation.InterestRate {
+func getInterestRate(i InterestRate) projection.InterestRate {
 	if len(i.Rates) == 1 {
-		return simulation.FixedInterestRate(i.Rates[0], i.Interval)
+		return projection.FixedInterestRate(i.Rates[0], i.Interval)
 	}
-	return simulation.InterestRateArray(i.Rates, i.Interval)
+	return projection.InterestRateArray(i.Rates, i.Interval)
 }
 
 // FindInvestmentTarget finds the deposit amount per transaction that, combined
@@ -74,8 +74,8 @@ func FindInvestmentTarget(
 	ir InterestRate,
 	maxIterations int,
 	tolerance float64,
-) (float64, *simulation.CapitalProjectionResult, error) {
-	investFunc := func(x float64) (float64, *simulation.CapitalProjectionResult, error) {
+) (float64, *projection.CapitalProjectionResult, error) {
+	investFunc := func(x float64) (float64, *projection.CapitalProjectionResult, error) {
 		res, err := ProjectInvestment(
 			startingCapital,
 			duration,
@@ -86,7 +86,7 @@ func FindInvestmentTarget(
 				IncreaseInterval: inv.IncreaseInterval,
 			},
 			ir,
-			simulation.NoStop(),
+			projection.NoStop(),
 		)
 		if err != nil {
 			return 0, nil, err

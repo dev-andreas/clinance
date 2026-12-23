@@ -7,7 +7,7 @@ import (
 	"github.com/dev-andreas/clinance/internal/business"
 	"github.com/dev-andreas/clinance/internal/cli/args"
 	"github.com/dev-andreas/clinance/internal/cli/output"
-	"github.com/dev-andreas/clinance/internal/simulation"
+	"github.com/dev-andreas/clinance/internal/projection"
 	ucli "github.com/urfave/cli/v3"
 )
 
@@ -139,13 +139,13 @@ func parseContribution(s string) (float64, int, error) {
 	return amount, interval, nil
 }
 
-func stopCriterion(stop args.StopCriterion) simulation.StopCriterion {
+func stopCriterion(stop args.StopCriterion) projection.StopCriterion {
 	switch v := stop.(type) {
 	case args.StopNone:
-		return simulation.NoStop()
+		return projection.NoStop()
 	case args.StopAtCapital:
-		return simulation.StopGreaterEquals(v.Capital)
+		return projection.StopGreaterEquals(v.Capital)
 	}
 
-	return simulation.NoStop()
+	return projection.NoStop()
 }
