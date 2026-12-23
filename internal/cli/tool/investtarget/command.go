@@ -64,7 +64,7 @@ func run(_ context.Context, cmd *ucli.Command) error {
 		return output.WriteValue(cmd.Writer, investment)
 	}
 
-	return output.Write(cmd.Writer, in.format, *result)
+	return output.Write(cmd.Writer, in.format, result)
 }
 
 func parseInput(cmd *ucli.Command) (input, error) {

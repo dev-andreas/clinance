@@ -39,6 +39,18 @@ func TestProjectInvestment_UsesFixedTransactionWhenIncreaseIsZero(t *testing.T) 
 	if res.Months[6].Capital != 1300 {
 		t.Fatalf("final capital = %v, want 1300", res.Months[6].Capital)
 	}
+	assertResultSummary(t, res, 6, 1300)
+}
+
+func assertResultSummary(t *testing.T, res projection.CapitalProjectionResult, wantDuration int, wantCapital float64) {
+	t.Helper()
+
+	if res.Duration != wantDuration {
+		t.Errorf("duration = %d, want %d", res.Duration, wantDuration)
+	}
+	if !almostEqual(res.Capital, wantCapital, 1e-4) {
+		t.Errorf("capital = %v, want %v", res.Capital, wantCapital)
+	}
 }
 
 func TestProjectInvestment_UsesGrowingTransactionWhenIncreaseIsSet(t *testing.T) {
@@ -65,6 +77,7 @@ func TestProjectInvestment_UsesGrowingTransactionWhenIncreaseIsSet(t *testing.T)
 	if got := res.Months[13].Transaction; !almostEqual(got, 110, 1e-9) {
 		t.Fatalf("month 13 transaction = %v, want 110", got)
 	}
+	assertResultSummary(t, res, 13, res.Months[13].Capital)
 }
 
 func TestProjectInvestment_UsesTieredRates(t *testing.T) {
@@ -87,6 +100,7 @@ func TestProjectInvestment_UsesTieredRates(t *testing.T) {
 	if secondYearGain <= firstYearGain {
 		t.Fatalf("second year gain = %v, want > first year gain = %v (tiered rates not applied)", secondYearGain, firstYearGain)
 	}
+	assertResultSummary(t, res, 24, res.Months[24].Capital)
 }
 
 func TestProjectInvestment_PassesStopCriterion(t *testing.T) {
@@ -107,6 +121,7 @@ func TestProjectInvestment_PassesStopCriterion(t *testing.T) {
 	if res.Months[3].Capital != 300 {
 		t.Fatalf("final capital = %v, want 300", res.Months[3].Capital)
 	}
+	assertResultSummary(t, res, 3, 300)
 }
 
 func TestFindInvestmentTarget_ZeroInterest(t *testing.T) {
@@ -122,12 +137,10 @@ func TestFindInvestmentTarget_ZeroInterest(t *testing.T) {
 	if !almostEqual(amount, 100, 1e-6) {
 		t.Fatalf("amount = %v, want 100", amount)
 	}
-	if res == nil {
-		t.Fatal("result is nil")
-	}
 	if got := res.Months[len(res.Months)-1].Capital; !almostEqual(got, 1200, 1e-4) {
 		t.Fatalf("final capital = %v, want 1200", got)
 	}
+	assertResultSummary(t, res, 12, 1200)
 }
 
 func TestFindInvestmentTarget_ReturnsZeroWhenAlreadyReached(t *testing.T) {
@@ -143,12 +156,10 @@ func TestFindInvestmentTarget_ReturnsZeroWhenAlreadyReached(t *testing.T) {
 	if amount != 0 {
 		t.Fatalf("amount = %v, want 0", amount)
 	}
-	if res == nil {
-		t.Fatal("result is nil")
-	}
 	if got := res.Months[len(res.Months)-1].Capital; got != 1000 {
 		t.Fatalf("final capital = %v, want 1000", got)
 	}
+	assertResultSummary(t, res, 12, 1000)
 }
 
 func TestFindInvestmentTarget_WithInterest(t *testing.T) {
@@ -164,12 +175,10 @@ func TestFindInvestmentTarget_WithInterest(t *testing.T) {
 	if !almostEqual(amount, 651.75, 0.1) {
 		t.Fatalf("amount = %v, want ~651.75", amount)
 	}
-	if res == nil {
-		t.Fatal("result is nil")
-	}
 	if got := res.Months[len(res.Months)-1].Capital; !almostEqual(got, 100000, 0.01) {
 		t.Fatalf("final capital = %v, want 100000", got)
 	}
+	assertResultSummary(t, res, 120, 100000)
 }
 
 func TestFindInvestmentTarget_WithGrowingContributions(t *testing.T) {
@@ -183,12 +192,10 @@ func TestFindInvestmentTarget_WithGrowingContributions(t *testing.T) {
 	if amount <= 0 {
 		t.Fatalf("amount = %v, want > 0", amount)
 	}
-	if res == nil {
-		t.Fatal("result is nil")
-	}
 	if got := res.Months[len(res.Months)-1].Capital; !almostEqual(got, 100000, 0.01) {
 		t.Fatalf("final capital = %v, want 100000", got)
 	}
+	assertResultSummary(t, res, 120, 100000)
 
 	// Contract check: the returned amount produces the returned/target end capital.
 	check, err := ProjectInvestment(1000, 120, Investment{InvestmentWithoutQuantity: inv, Quantity: amount}, ir, projection.NoStop())
@@ -198,6 +205,7 @@ func TestFindInvestmentTarget_WithGrowingContributions(t *testing.T) {
 	if got := check.Months[len(check.Months)-1].Capital; !almostEqual(got, 100000, 0.01) {
 		t.Fatalf("projection with returned amount ends at %v, want 100000", got)
 	}
+	assertResultSummary(t, check, 120, 100000)
 }
 
 func TestFindInvestmentTarget_PropagatesInvalidDuration(t *testing.T) {

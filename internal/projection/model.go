@@ -12,15 +12,15 @@ var (
 	ErrInvalidInterestRateInterval = errors.New("invalid interest rate interval")
 )
 
-type InterestRate = func(int, *CapitalProjectionResult) float64
-type Transaction = func(int, *CapitalProjectionResult) float64
-type StopCriterion = func(*CapitalProjectionResult) bool
+type InterestRate = func(int, []CapitalProjectionMonth) float64
+type Transaction = func(int, []CapitalProjectionMonth) float64
+type StopCriterion = func([]CapitalProjectionMonth) bool
 
 // Interest rate helpers 
 
 // FixedInterestRate applies a fixed interest rate over the entire simulation duration.
 func FixedInterestRate(rate float64, interval int) InterestRate {
-	return func(month int, _ *CapitalProjectionResult) float64 {
+	return func(month int, _ []CapitalProjectionMonth) float64 {
 		if (month+1)%interval == 0 {
 			return rate
 		}
@@ -29,7 +29,7 @@ func FixedInterestRate(rate float64, interval int) InterestRate {
 }
 
 func InterestRateArray(rates []float64, interval int) InterestRate {
-	return func(month int, _ *CapitalProjectionResult) float64 {
+	return func(month int, _ []CapitalProjectionMonth) float64 {
 		if (month+1)%interval == 0 {
 			index := month / interval
 			if index >= len(rates) {
@@ -45,7 +45,7 @@ func InterestRateArray(rates []float64, interval int) InterestRate {
 
 // FixedTransaction applies a fixed deposit/withdrawal per transactionInterval.
 func FixedTransaction(transaction float64, transactionInterval int) Transaction {
-	return func(month int, _ *CapitalProjectionResult) float64 {
+	return func(month int, _ []CapitalProjectionMonth) float64 {
 		if (month+1)%transactionInterval == 0 {
 			return transaction
 		}
@@ -61,7 +61,7 @@ func FixedTransactionWithExponentialGrowth(
 	transactionGrowth float64,
 	transactionGrowthInterval int,
 ) Transaction {
-	return func(month int, _ *CapitalProjectionResult) float64 {
+	return func(month int, _ []CapitalProjectionMonth) float64 {
 		if (month+1)%transactionInterval != 0 {
 			return 0
 		}
@@ -79,12 +79,12 @@ func VariableTransaction(
 	transactionInterval int,
 	referenceInterval int,
 ) Transaction {
-	return func(month int, sr *CapitalProjectionResult) float64 {
+	return func(month int, months []CapitalProjectionMonth) float64 {
 		if (month+1)%transactionInterval != 0 {
 			return 0
 		}
 
-		referenceMonth := sr.Months[(month/referenceInterval)*referenceInterval]
+		referenceMonth := months[(month/referenceInterval)*referenceInterval]
 		referenceCapital := referenceMonth.Capital
 		return referenceCapital * transactionFraction
 	}
@@ -100,7 +100,7 @@ func VariableTransactionWithExponentialGrowth(
 	transactionGrowth float64,
 	transactionGrowthInterval int,
 ) Transaction {
-	return func(month int, sr *CapitalProjectionResult) float64 {
+	return func(month int, months []CapitalProjectionMonth) float64 {
 		if (month+1)%transactionInterval != 0 {
 			return 0
 		}
@@ -108,7 +108,7 @@ func VariableTransactionWithExponentialGrowth(
 		t := month / transactionGrowthInterval
 		transactionFactor := math.Pow(1+transactionGrowth, float64(t))
 
-		referenceMonth := sr.Months[(month/referenceInterval)*referenceInterval]
+		referenceMonth := months[(month/referenceInterval)*referenceInterval]
 		referenceCapital := referenceMonth.Capital
 		return referenceCapital * transactionFraction * transactionFactor
 	}
@@ -118,18 +118,18 @@ func VariableTransactionWithExponentialGrowth(
 
 // NoStop returns a stop criterion that never stops the simulation.
 func NoStop() StopCriterion {
-	return func(_ *CapitalProjectionResult) bool { return false }
+	return func(_ []CapitalProjectionMonth) bool { return false }
 }
 
 // StopGreaterEquals returns a stop criterion that stops once capital reaches endingCapital.
 func StopGreaterEquals(endingCapital float64) StopCriterion {
-	return func(sr *CapitalProjectionResult) bool {
-		return sr.Months[len(sr.Months)-1].Capital >= endingCapital
+	return func(months []CapitalProjectionMonth) bool {
+		return months[len(months)-1].Capital >= endingCapital
 	}
 }
 
 func StopLessEquals(endingCapital float64) StopCriterion {
-	return func(sr *CapitalProjectionResult) bool {
-		return sr.Months[len(sr.Months)-1].Capital <= endingCapital
+	return func(months []CapitalProjectionMonth) bool {
+		return months[len(months)-1].Capital <= endingCapital
 	}
 }

@@ -11,7 +11,13 @@ type CapitalProjectionMonth struct {
 	Transaction   float64
 }
 
+type CapitalProjectionResultWithoutMonths struct {
+	Capital float64
+	Duration int
+}
+
 type CapitalProjectionResult struct {
+	CapitalProjectionResultWithoutMonths
 	Months []CapitalProjectionMonth
 }
 
@@ -45,6 +51,8 @@ func ProjectCapital(
 	}
 
 	simulationResult := CapitalProjectionResult{
+		Capital:  30,
+		Duration: 10,
 		Months: []CapitalProjectionMonth{
 			{startingCapital, 0},
 		},
@@ -53,14 +61,14 @@ func ProjectCapital(
 	lastInterestMonth := -1
 
 	for month := range duration {
-		t := transaction(month, &simulationResult)
+		t := transaction(month, simulationResult.Months)
 
 		monthStart := simulationResult.Months[month]
 
 		// Apply monthly savings/withdrawals.
 		capital := monthStart.Capital + t
 
-		annualRate := interestRate(month, &simulationResult)
+		annualRate := interestRate(month, simulationResult.Months)
 
 		if annualRate != 0 {
 			// Convert annual effective interest rate to the
@@ -75,8 +83,8 @@ func ProjectCapital(
 		}
 
 		monthEnd := CapitalProjectionMonth{
-			Capital:       capital,
-			Transaction:    t,
+			Capital:     capital,
+			Transaction: t,
 		}
 
 		simulationResult.Months = append(
@@ -84,10 +92,13 @@ func ProjectCapital(
 			monthEnd,
 		)
 
-		if stopCriterion(&simulationResult) {
+		if stopCriterion(simulationResult.Months) {
 			break
 		}
 	}
+
+	simulationResult.Duration = len(simulationResult.Months) - 1
+	simulationResult.Capital = simulationResult.Months[simulationResult.Duration].Capital
 
 	return simulationResult, nil
 }

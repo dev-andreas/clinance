@@ -15,13 +15,23 @@ func assertAlmostEqual(t *testing.T, got, want float64) {
 	}
 }
 
+func assertProjectionSummary(t *testing.T, result CapitalProjectionResult, expectedCapital []float64) {
+	t.Helper()
+
+	wantDuration := len(expectedCapital) - 1
+	if result.Duration != wantDuration {
+		t.Errorf("got duration %d, want %d", result.Duration, wantDuration)
+	}
+	assertAlmostEqual(t, result.Capital, expectedCapital[wantDuration])
+}
+
 func TestSimulate(t *testing.T) {
 	tests := []struct {
 		name                 string
 		startingCapital      float64
 		duration             int
-		interestRate         func(int, *CapitalProjectionResult) float64
-		savingsRate          func(int, *CapitalProjectionResult) float64
+		interestRate         func(int, []CapitalProjectionMonth) float64
+		savingsRate          func(int, []CapitalProjectionMonth) float64
 		expectedCapital      []float64
 		expectedTransactions []float64
 		expectError          bool
@@ -116,7 +126,7 @@ func TestSimulate(t *testing.T) {
 			startingCapital: 10000,
 			duration:        3,
 			interestRate:    FixedInterestRate(0.12, 3),
-			savingsRate: func(month int, sr *CapitalProjectionResult) float64 {
+			savingsRate: func(month int, _ []CapitalProjectionMonth) float64 {
 				switch month {
 				case 0:
 					return 1000
@@ -172,7 +182,7 @@ func TestSimulate(t *testing.T) {
 				tt.duration,
 				tt.savingsRate,
 				tt.interestRate,
-				func(*CapitalProjectionResult) bool { return false },
+				func([]CapitalProjectionMonth) bool { return false },
 			)
 
 			if tt.expectError {
@@ -215,6 +225,8 @@ func TestSimulate(t *testing.T) {
 					assertAlmostEqual(t, result.Months[i].Transaction, expected)
 				}
 			}
+
+			assertProjectionSummary(t, result, tt.expectedCapital)
 		})
 	}
 }
@@ -225,7 +237,7 @@ func TestSimulateStopsWhenCriterionIsMet(t *testing.T) {
 		5,
 		FixedTransaction(100, 1),
 		FixedInterestRate(0, 1),
-		func(sr *CapitalProjectionResult) bool { return sr.Months[len(sr.Months)-1].Capital >= 1300 },
+		func(months []CapitalProjectionMonth) bool { return months[len(months)-1].Capital >= 1300 },
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -237,4 +249,23 @@ func TestSimulateStopsWhenCriterionIsMet(t *testing.T) {
 
 	lastMonth := result.Months[len(result.Months)-1]
 	assertAlmostEqual(t, lastMonth.Capital, 1300)
+	assertProjectionSummary(t, result, []float64{1000, 1100, 1200, 1300})
+}
+
+func TestProjectCapitalPopulatesResultWithoutMonths(t *testing.T) {
+	result, err := ProjectCapital(
+		1000,
+		5,
+		FixedTransaction(100, 1),
+		FixedInterestRate(0, 1),
+		NoStop(),
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	want := CapitalProjectionResultWithoutMonths{Capital: 1500, Duration: 5}
+	if got := result.CapitalProjectionResultWithoutMonths; got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
 }

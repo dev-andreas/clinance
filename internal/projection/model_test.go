@@ -9,7 +9,7 @@ func TestFixedInterestRateReturnsRateForEveryMonth(t *testing.T) {
 	sr := &CapitalProjectionResult{}
 
 	for _, month := range []int{0, 1, 11, 12, 120} {
-		if got := interestRate(month, sr); got != rate {
+		if got := interestRate(month, sr.Months); got != rate {
 			t.Errorf("month %d: got %v, want %v", month, got, rate)
 		}
 	}
@@ -22,13 +22,13 @@ func TestFixedInterestRateReturnsRateForEveryThreeMonths(t *testing.T) {
 	sr := &CapitalProjectionResult{}
 
 	for _, month := range []int{0, 1, 3, 4, 6, 7} {
-		if got := interestRate(month, sr); got != 0 {
+		if got := interestRate(month, sr.Months); got != 0 {
 			t.Errorf("month %d: got %v, want %v", month, got, rate)
 		}
 	}
 
 	for _, month := range []int{2, 5, 8} {
-		if got := interestRate(month, sr); got != rate {
+		if got := interestRate(month, sr.Months); got != rate {
 			t.Errorf("month %d: got %v, want %v", month, got, rate)
 		}
 	}
@@ -51,6 +51,10 @@ func TestFixedInterestRateWithSimulation(t *testing.T) {
 	}
 
 	assertAlmostEqual(t, result.Months[12].Capital, 1060)
+	if result.Duration != 12 {
+		t.Errorf("got duration %d, want 12", result.Duration)
+	}
+	assertAlmostEqual(t, result.Capital, 1060)
 }
 
 func TestFixedInterestRateWithSimulationTwoYears(t *testing.T) {
@@ -66,10 +70,14 @@ func TestFixedInterestRateWithSimulationTwoYears(t *testing.T) {
 	}
 
 	if len(result.Months) != 25 {
-		t.Fatalf("got %d months, want 13", len(result.Months))
+		t.Fatalf("got %d months, want 25", len(result.Months))
 	}
 
 	assertAlmostEqual(t, result.Months[24].Capital, 1123.6)
+	if result.Duration != 24 {
+		t.Errorf("got duration %d, want 24", result.Duration)
+	}
+	assertAlmostEqual(t, result.Capital, 1123.6)
 }
 
 func TestNoStop(t *testing.T) {
@@ -86,7 +94,7 @@ func TestNoStop(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if stop(&tt.sr) {
+			if stop(tt.sr.Months) {
 				t.Error("expected the simulation not to stop")
 			}
 		})
@@ -126,14 +134,14 @@ func TestStopGreaterEquals(t *testing.T) {
 				Months: []CapitalProjectionMonth{{Capital: tt.capital}},
 			}
 
-			if got := StopGreaterEquals(tt.endingCapital)(sr); got != tt.want {
+			if got := StopGreaterEquals(tt.endingCapital)(sr.Months); got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestStopGreaterEuqalsUsesMostRecentMonth(t *testing.T) {
+func TestStopGreaterEqualsUsesMostRecentMonth(t *testing.T) {
 	sr := &CapitalProjectionResult{
 		Months: []CapitalProjectionMonth{
 			{Capital: 2000},
@@ -141,7 +149,7 @@ func TestStopGreaterEuqalsUsesMostRecentMonth(t *testing.T) {
 		},
 	}
 
-	if StopGreaterEquals(1000)(sr) {
+	if StopGreaterEquals(1000)(sr.Months) {
 		t.Error("expected the criterion to use the last month")
 	}
 }
@@ -165,6 +173,10 @@ func TestStopGreaterEqualsStopsSimulation(t *testing.T) {
 
 	lastMonth := result.Months[len(result.Months)-1]
 	assertAlmostEqual(t, lastMonth.Capital, 1300)
+	if result.Duration != 3 {
+		t.Errorf("got duration %d, want 3", result.Duration)
+	}
+	assertAlmostEqual(t, result.Capital, 1300)
 }
 
 func TestStopLessEquals(t *testing.T) {
@@ -200,7 +212,7 @@ func TestStopLessEquals(t *testing.T) {
 				Months: []CapitalProjectionMonth{{Capital: tt.capital}},
 			}
 
-			if got := StopLessEquals(tt.endingCapital)(sr); got != tt.want {
+			if got := StopLessEquals(tt.endingCapital)(sr.Months); got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
@@ -215,7 +227,7 @@ func TestStopLessEqualsUsesMostRecentMonth(t *testing.T) {
 		},
 	}
 
-	if StopLessEquals(1000)(sr) {
+	if StopLessEquals(1000)(sr.Months) {
 		t.Error("expected the criterion to use the last month")
 	}
 }
@@ -239,6 +251,10 @@ func TestStopLessEqualsStopsSimulation(t *testing.T) {
 
 	lastMonth := result.Months[len(result.Months)-1]
 	assertAlmostEqual(t, lastMonth.Capital, 700)
+	if result.Duration != 3 {
+		t.Errorf("got duration %d, want 3", result.Duration)
+	}
+	assertAlmostEqual(t, result.Capital, 700)
 }
 
 func simulationResultWithCapitals(capitals ...float64) *CapitalProjectionResult {
@@ -258,7 +274,7 @@ func assertTransactionAmounts(
 	t.Helper()
 
 	for month, expected := range want {
-		assertAlmostEqual(t, transaction(month, sr), expected)
+		assertAlmostEqual(t, transaction(month, sr.Months), expected)
 	}
 }
 
@@ -306,6 +322,11 @@ func assertSimulation(
 	for i, expected := range wantTransactions {
 		assertAlmostEqual(t, result.Months[i].Transaction, expected)
 	}
+
+	if result.Duration != len(wantCapital)-1 {
+		t.Errorf("got duration %d, want %d", result.Duration, len(wantCapital)-1)
+	}
+	assertAlmostEqual(t, result.Capital, wantCapital[len(wantCapital)-1])
 }
 
 func TestFixedTransaction(t *testing.T) {

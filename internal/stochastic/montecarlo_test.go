@@ -11,12 +11,12 @@ import (
 func draw(rng *rand.Rand, _ int) (float64, error) { return rng.Float64(), nil }
 
 func TestRunReproducibleIndependentOfWorkers(t *testing.T) {
-	a, err := RunMonteCarlo(Config{Runs: 1000, Seed: 5, Workers: 1}, draw)
+	a, err := RunMonteCarlo(MonteCarloConfig{Runs: 1000, Seed: 5, Workers: 1}, draw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := RunMonteCarlo(Config{Runs: 1000, Seed: 5, Workers: 8}, draw)
-	c, _ := RunMonteCarlo(Config{Runs: 1000, Seed: 6, Workers: 8}, draw)
+	b, _ := RunMonteCarlo(MonteCarloConfig{Runs: 1000, Seed: 5, Workers: 8}, draw)
+	c, _ := RunMonteCarlo(MonteCarloConfig{Runs: 1000, Seed: 6, Workers: 8}, draw)
 	if !slices.Equal(a, b) {
 		t.Fatal("results depend on worker count")
 	}
@@ -27,7 +27,7 @@ func TestRunReproducibleIndependentOfWorkers(t *testing.T) {
 
 func TestRunReturnsLowestFailingRun(t *testing.T) {
 	boom := errors.New("boom")
-	_, err := RunMonteCarlo(Config{Runs: 100, Seed: 1, Workers: 1}, func(_ *rand.Rand, run int) (int, error) {
+	_, err := RunMonteCarlo(MonteCarloConfig{Runs: 100, Seed: 1, Workers: 1}, func(_ *rand.Rand, run int) (int, error) {
 		if run >= 10 {
 			return 0, boom
 		}
@@ -39,7 +39,7 @@ func TestRunReturnsLowestFailingRun(t *testing.T) {
 }
 
 func TestRunInvalidConfig(t *testing.T) {
-	if _, err := RunMonteCarlo(Config{Runs: 0}, draw); !errors.Is(err, ErrInvalidConfig) {
+	if _, err := RunMonteCarlo(MonteCarloConfig{Runs: 0}, draw); !errors.Is(err, ErrInvalidConfig) {
 		t.Fatalf("got %v", err)
 	}
 }

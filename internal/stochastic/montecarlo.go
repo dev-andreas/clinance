@@ -13,7 +13,7 @@ import (
 
 var ErrInvalidConfig = errors.New("invalid monte carlo config")
 
-type Config struct {
+type MonteCarloConfig struct {
 	Runs int
 	// Seed makes a batch reproducible. The same seed always yields the same
 	// results, independent of Workers.
@@ -21,12 +21,14 @@ type Config struct {
 	Workers int
 }
 
+// Trial runs one Monte Carlo simulation. rng is seeded from the config's Seed
+// and the 0-based run index, whose result is stored at results[run].
 type Trial[T any] func(rng *rand.Rand, run int) (T, error)
 
 // RunMonteCarlo executes cfg.Runs trials in parallel and returns their results in run
 // order. If any trial fails, remaining trials are skipped and the error of the
 // lowest failing run index is returned.
-func RunMonteCarlo[T any](cfg Config, trial Trial[T]) ([]T, error) {
+func RunMonteCarlo[T any](cfg MonteCarloConfig, trial Trial[T]) ([]T, error) {
 	if cfg.Runs <= 0 {
 		return nil, fmt.Errorf("%w: runs must be greater than 0", ErrInvalidConfig)
 	}
