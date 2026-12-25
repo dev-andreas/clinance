@@ -1,7 +1,7 @@
 package projection
 
 import (
-	"fmt"
+	"errors"
 	"math"
 )
 
@@ -47,7 +47,7 @@ func ProjectCapital(
 ) (CapitalProjectionResult, error) {
 
 	if duration <= 0 {
-		return CapitalProjectionResult{}, fmt.Errorf("%w: must be greater than 0", ErrInvalidDuration)
+		return CapitalProjectionResult{}, errors.New("invalid duration: must be greater than 0")
 	}
 
 	simulationResult := CapitalProjectionResult{

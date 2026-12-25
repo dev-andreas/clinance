@@ -1,16 +1,6 @@
 package projection
 
-import (
-	"errors"
-	"math"
-)
-
-var (
-	// ErrInvalidDuration indicates that the simulation duration is not valid.
-	ErrInvalidDuration = errors.New("invalid duration")
-	// ErrInvalidInterestRateInterval indicates that the interest interval is not valid.
-	ErrInvalidInterestRateInterval = errors.New("invalid interest rate interval")
-)
+import "math"
 
 type InterestRate = func(int, []CapitalProjectionMonth) float64
 type Transaction = func(int, []CapitalProjectionMonth) float64

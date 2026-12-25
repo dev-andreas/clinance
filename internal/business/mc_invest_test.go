@@ -2,6 +2,7 @@ package business
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/dev-andreas/clinance/internal/projection"
@@ -211,11 +212,12 @@ func TestFindInvestmentTargetMC_PropagatesErrors(t *testing.T) {
 	}
 	for _, interval := range []int{0, -1} {
 		invalidIR := NormalDistInterestRate{InterestRateInterval: interval, Mean: 0.05, Stddev: 0.1}
-		if _, err := FindInvestmentTargetMC(1000, 5000, 12, inv, invalidIR, 10000, 1e-6, cfg); !errors.Is(err, projection.ErrInvalidInterestRateInterval) {
-			t.Fatalf("interval %d: got %v, want ErrInvalidInterestRateInterval", interval, err)
+		_, err := FindInvestmentTargetMC(1000, 5000, 12, inv, invalidIR, 10000, 1e-6, cfg)
+		if err == nil || !strings.Contains(err.Error(), "invalid interest rate interval") {
+			t.Fatalf("interval %d: got %v, want invalid interest rate interval error", interval, err)
 		}
 	}
-	if _, err := FindInvestmentTargetMC(1000, 5000, 0, inv, ir, 10000, 1e-6, cfg); !errors.Is(err, projection.ErrInvalidDuration) {
-		t.Fatalf("invalid duration: got %v, want ErrInvalidDuration", err)
+	if _, err := FindInvestmentTargetMC(1000, 5000, 0, inv, ir, 10000, 1e-6, cfg); err == nil || !strings.Contains(err.Error(), "invalid duration") {
+		t.Fatalf("invalid duration: got %v, want invalid duration error", err)
 	}
 }

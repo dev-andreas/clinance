@@ -1,8 +1,8 @@
 package business
 
 import (
-	"errors"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/dev-andreas/clinance/internal/projection"
@@ -215,7 +215,7 @@ func TestFindInvestmentTarget_PropagatesInvalidDuration(t *testing.T) {
 		InterestRate{Rates: []float64{0}, Interval: 12},
 		100, 1e-9,
 	)
-	if !errors.Is(err, projection.ErrInvalidDuration) {
-		t.Fatalf("error = %v, want ErrInvalidDuration", err)
+	if err == nil || !strings.Contains(err.Error(), "invalid duration") {
+		t.Fatalf("error = %v, want invalid duration error", err)
 	}
 }

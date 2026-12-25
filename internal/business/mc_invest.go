@@ -1,7 +1,7 @@
 package business
 
 import (
-	"fmt"
+	"errors"
 	"math/rand/v2"
 
 	"github.com/dev-andreas/clinance/internal/projection"
@@ -66,10 +66,10 @@ func FindInvestmentTargetMC(
 	mcc stochastic.MonteCarloConfig,
 ) ([]FindInvestmentTargetMCResult, error) {
 	if ir.InterestRateInterval <= 0 {
-		return nil, fmt.Errorf("%w: must be greater than 0", projection.ErrInvalidInterestRateInterval)
+		return nil, errors.New("invalid interest rate interval: must be greater than 0")
 	}
 	if duration <= 0 {
-		return nil, fmt.Errorf("%w: must be greater than 0", projection.ErrInvalidDuration)
+		return nil, errors.New("invalid duration: must be greater than 0")
 	}
 
 	rateGen := stochastic.LogNormalGenerator(ir.Mean, ir.Stddev)
