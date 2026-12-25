@@ -1,6 +1,7 @@
 package stochastic
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -17,8 +18,13 @@ type MonteCarloConfig struct {
 	Runs int
 	// Seed makes a batch reproducible. The same seed always yields the same
 	// results, independent of Workers.
-	Seed uint64
+	Seed    uint64
 	Workers int
+}
+
+type Percentile struct {
+	Percentile float64
+	Value      float64
 }
 
 // Trial runs one Monte Carlo simulation. rng is seeded from the config's Seed
@@ -86,47 +92,55 @@ func RunMonteCarlo[T any](cfg MonteCarloConfig, trial Trial[T]) ([]T, error) {
 	return results, nil
 }
 
-// Values extracts one number per result
-func Values[T any](results []T, f func(T) float64) []float64 {
-	values := make([]float64, len(results))
+// GetValues extracts one number per result
+func GetValues[T any, U cmp.Ordered](results []T, f func(T) U) []U {
+	values := make([]U, len(results))
 	for i, r := range results {
 		values[i] = f(r)
 	}
 	return values
 }
 
-// Fraction returns the share of results for which pred is true
-func Fraction[T any](results []T, pred func(T) bool) float64 {
-	if len(results) == 0 {
-		return math.NaN()
+// GetPercentiles returns the requested percentiles (0..100) of values using
+// linear interpolation. Values is not modified.
+func GetPercentiles(values []float64, percentiles []float64) ([]Percentile, error) {
+	if len(values) == 0 {
+		return nil, errors.New("cannot calculate percentiles of empty values")
 	}
-	n := 0
-	for _, r := range results {
-		if pred(r) {
-			n++
-		}
-	}
-	return float64(n) / float64(len(results))
-}
-
-// Percentile returns the p-th percentile (0..100) of values using linear
-// interpolation. values is not modified. 
-func Percentile(values []float64, p float64) float64 {
-	if len(values) == 0 || math.IsNaN(p) {
-		return math.NaN()
-	}
-	p = math.Min(math.Max(p, 0), 100)
 
 	sorted := slices.Clone(values)
+	for _, value := range sorted {
+		if math.IsNaN(value) {
+			return nil, errors.New("cannot calculate percentiles with NaN values")
+		}
+	}
 	slices.Sort(sorted)
 
-	pos := p / 100 * float64(len(sorted)-1)
-	lo := int(math.Floor(pos))
-	hi := int(math.Ceil(pos))
-	if sorted[lo] == sorted[hi] { // also avoids Inf-Inf = NaN
-		return sorted[lo]
+	results := make([]Percentile, len(percentiles))
+	for i, p := range percentiles {
+		if math.IsNaN(p) {
+			return nil, fmt.Errorf("percentile at index %d is NaN", i)
+		}
+		p = math.Min(math.Max(p, 0), 100)
+		position := p / 100 * float64(len(sorted)-1)
+		low := int(math.Floor(position))
+		high := int(math.Ceil(position))
+
+		value := sorted[low]
+		if low != high && sorted[low] != sorted[high] {
+			if math.IsInf(sorted[low], -1) {
+				if math.IsInf(sorted[high], 1) {
+					return nil, errors.New("cannot interpolate between -Inf and +Inf")
+				}
+				value = math.Inf(-1)
+			} else {
+				fraction := position-float64(low)
+				value = sorted[low]*(1-fraction) + sorted[high]*fraction
+			}
+		}
+		results[i] = Percentile{Percentile: p, Value: value}
 	}
-	return sorted[lo] + (sorted[hi]-sorted[lo])*(pos-float64(lo))
+	return results, nil
 }
 
 type RateGenerator func(rng *rand.Rand, periods int) []float64

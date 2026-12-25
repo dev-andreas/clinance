@@ -44,21 +44,140 @@ func TestRunInvalidConfig(t *testing.T) {
 	}
 }
 
-func TestPercentileAndFraction(t *testing.T) {
-	v := []float64{4, 1, 3, 2, 5}
-	if got := Percentile(v, 50); got != 3 {
-		t.Fatalf("median %v", got)
+func TestGetPercentilesInterpolatesWithoutModifyingValues(t *testing.T) {
+	values := []float64{4, 1, 3, 2, 5}
+	original := slices.Clone(values)
+	got, err := GetPercentiles(values, []float64{50, 25, 0, 100})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := Percentile(v, 25); got != 2 {
-		t.Fatalf("p25 %v", got)
+
+	want := []Percentile{
+		{Percentile: 50, Value: 3},
+		{Percentile: 25, Value: 2},
+		{Percentile: 0, Value: 1},
+		{Percentile: 100, Value: 5},
 	}
-	if v[0] != 4 {
-		t.Fatal("input modified")
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
 	}
-	if got := Percentile([]float64{1, math.Inf(1), math.Inf(1)}, 90); !math.IsInf(got, 1) {
-		t.Fatalf("expected +Inf, got %v", got)
+	if !slices.Equal(values, original) {
+		t.Fatal("input values were modified")
 	}
-	if got := Fraction(v, func(x float64) bool { return x > 2 }); got != 0.6 {
-		t.Fatalf("fraction %v", got)
+}
+
+func TestGetPercentilesLinearlyInterpolates(t *testing.T) {
+	got, err := GetPercentiles([]float64{20, 10}, []float64{25, 75})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Percentile{
+		{Percentile: 25, Value: 12.5},
+		{Percentile: 75, Value: 17.5},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestGetPercentilesHandlesDegenerateInputs(t *testing.T) {
+	tests := []struct {
+		name   string
+		values []float64
+		ps     []float64
+		want   []Percentile
+	}{
+		{
+			name:   "single value",
+			values: []float64{7},
+			ps:     []float64{0, 50, 100},
+			want: []Percentile{
+				{Percentile: 0, Value: 7},
+				{Percentile: 50, Value: 7},
+				{Percentile: 100, Value: 7},
+			},
+		},
+		{
+			name:   "duplicate values",
+			values: []float64{4, 4, 4},
+			ps:     []float64{25, 50, 75},
+			want: []Percentile{
+				{Percentile: 25, Value: 4},
+				{Percentile: 50, Value: 4},
+				{Percentile: 75, Value: 4},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := GetPercentiles(tt.values, tt.ps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+
+	got, err := GetPercentiles([]float64{1}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || len(got) != 0 {
+		t.Fatalf("got %v, want an empty result", got)
+	}
+}
+
+func TestGetPercentilesHandlesExtremeAndInfiniteValues(t *testing.T) {
+	got, err := GetPercentiles([]float64{-math.MaxFloat64, math.MaxFloat64}, []float64{50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (Percentile{Percentile: 50, Value: 0}); !slices.Equal(got, []Percentile{want}) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+
+	got, err = GetPercentiles([]float64{math.Inf(-1), 0, math.Inf(1)}, []float64{25, 75})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Percentile{
+		{Percentile: 25, Value: math.Inf(-1)},
+		{Percentile: 75, Value: math.Inf(1)},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+
+	if _, err := GetPercentiles([]float64{math.Inf(-1), math.Inf(1)}, []float64{50}); err == nil {
+		t.Fatal("expected an error interpolating between opposite infinities")
+	}
+}
+
+func TestGetPercentilesClampsAndHandlesInfinities(t *testing.T) {
+	got, err := GetPercentiles([]float64{1, math.Inf(1), math.Inf(1)}, []float64{-1, 90, 101})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Percentile{
+		{Percentile: 0, Value: 1},
+		{Percentile: 90, Value: math.Inf(1)},
+		{Percentile: 100, Value: math.Inf(1)},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestGetPercentilesRejectsInvalidInputs(t *testing.T) {
+	if _, err := GetPercentiles(nil, []float64{50}); err == nil {
+		t.Fatal("expected an error for empty values")
+	}
+	if _, err := GetPercentiles([]float64{1, 2}, []float64{math.NaN()}); err == nil {
+		t.Fatal("expected an error for a NaN percentile")
+	}
+	if _, err := GetPercentiles([]float64{1, math.NaN()}, []float64{50}); err == nil {
+		t.Fatal("expected an error for NaN values")
 	}
 }
