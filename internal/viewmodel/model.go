@@ -1,7 +1,9 @@
 package viewmodel
 
 import (
-	"github.com/dev-andreas/clinance/internal/projection"
+	"errors"
+
+	"github.com/dev-andreas/clinance/internal/business"
 	"github.com/dev-andreas/clinance/internal/stochastic"
 )
 
@@ -21,11 +23,14 @@ type ProjectCapitalVM struct {
 	Months []CapitalProjectionMonth
 }
 
-func ToProjectCapitalVM(result projection.CapitalProjectionResult) ProjectCapitalVM {
+func ToProjectCapitalVM(result business.CapitalHistoryReader) ProjectCapitalVM {
+	if result == nil || result.Len() == 0 {
+		return ProjectCapitalVM{}
+	}
 	return ProjectCapitalVM{
-		EndingCapital: result.EndingCapital,
-		Duration:      result.Duration,
-		Months: toCapitalProjectionMonths(result.Months),
+		EndingCapital: result.Capital(result.Len() - 1),
+		Duration:      result.Len() - 1,
+		Months:        toCapitalProjectionMonths(result),
 	}
 }
 
@@ -38,10 +43,10 @@ type FindTargetVM struct {
 	Months []CapitalProjectionMonth
 }
 
-func ToFindTargetVM(target float64, result projection.CapitalProjectionResult) FindTargetVM {
+func ToFindTargetVM(target float64, result business.CapitalHistoryReader) FindTargetVM {
 	return FindTargetVM{
 		Target: target,
-		Months: toCapitalProjectionMonths(result.Months),
+		Months: toCapitalProjectionMonths(result),
 	}
 }
 
@@ -53,28 +58,36 @@ type MonteCarloSummary struct {
 }
 
 type ProjectCapitalMonteCarloVM struct {
-	MonteCarloSummary
-	Results []ProjectCapitalResult
+	EndingCapital MonteCarloSummary
+	Duration      MonteCarloSummary
+	Results       []ProjectCapitalResult
 }
 
-func ToProjectCapitalMonteCarloVM(results []projection.CapitalProjectionResult) (ProjectCapitalMonteCarloVM, error) {
-	values := make([]float64, len(results))
+func ToProjectCapitalMonteCarloVM(results []business.ProjectMonteCarloTrial) (ProjectCapitalMonteCarloVM, error) {
+	endingCapitalValues := make([]float64, len(results))
+	durationValues := make([]float64, len(results))
 	vmResults := make([]ProjectCapitalResult, len(results))
 	for i, result := range results {
-		values[i] = result.EndingCapital
+		endingCapitalValues[i] = result.EndingCapital
+		durationValues[i] = float64(result.Duration)
 		vmResults[i] = ProjectCapitalResult{
 			EndingCapital: result.EndingCapital,
 			Duration:      result.Duration,
 		}
 	}
 
-	summary, err := toMonteCarloSummary(values)
+	endingCapitalSummary, err := toMonteCarloSummary(endingCapitalValues)
+	if err != nil {
+		return ProjectCapitalMonteCarloVM{}, err
+	}
+	durationSummary, err := toMonteCarloSummary(durationValues)
 	if err != nil {
 		return ProjectCapitalMonteCarloVM{}, err
 	}
 	return ProjectCapitalMonteCarloVM{
-		MonteCarloSummary: summary,
-		Results:           vmResults,
+		EndingCapital: endingCapitalSummary,
+		Duration:      durationSummary,
+		Results:       vmResults,
 	}, nil
 }
 
@@ -101,19 +114,25 @@ func ToFindTargetMonteCarloVM(targets []float64) (FindTargetMonteCarloVM, error)
 
 var monteCarloPercentiles = []float64{5, 25, 50, 75, 95}
 
-func toCapitalProjectionMonths(months []projection.CapitalProjectionMonth) []CapitalProjectionMonth {
-	result := make([]CapitalProjectionMonth, len(months))
-	for i, month := range months {
+func toCapitalProjectionMonths(history business.CapitalHistoryReader) []CapitalProjectionMonth {
+	if history == nil {
+		return nil
+	}
+	result := make([]CapitalProjectionMonth, history.Len())
+	for i := range history.Len() {
 		result[i] = CapitalProjectionMonth{
 			Month:       i,
-			Capital:     month.Capital,
-			Transaction: month.Transaction,
+			Capital:     history.Capital(i),
+			Transaction: history.Transaction(i),
 		}
 	}
 	return result
 }
 
 func toMonteCarloSummary(values []float64) (MonteCarloSummary, error) {
+	if len(values) == 0 {
+		return MonteCarloSummary{}, errors.New("cannot summarize no values")
+	}
 	percentiles, err := stochastic.GetPercentiles(values, monteCarloPercentiles)
 	if err != nil {
 		return MonteCarloSummary{}, err

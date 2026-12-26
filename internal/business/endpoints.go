@@ -10,12 +10,14 @@ import (
 	"github.com/dev-andreas/clinance/internal/stochastic"
 )
 
-// capitalHistory adapts the projection's month history to CapitalProjectionReader.
+// capitalHistory adapts the projection's month history to CapitalHistoryReader.
 type capitalHistory []projection.CapitalProjectionMonth
 
 func (h capitalHistory) Len() int { return len(h) }
 
 func (h capitalHistory) Capital(month int) float64 { return h[month].Capital }
+
+func (h capitalHistory) Transaction(month int) float64 { return h[month].Transaction }
 
 // ProjectCapital runs a capital projection using the business interfaces.
 func ProjectCapital(
@@ -24,8 +26,8 @@ func ProjectCapital(
 	transaction TransactionGenerator,
 	interestRate InterestRateGenerator,
 	stopCriterion Stopper,
-) (projection.CapitalProjectionResult, error) {
-	return projection.ProjectCapital(
+) (CapitalHistoryReader, error) {
+	res, err := projection.ProjectCapital(
 		startingCapital,
 		duration,
 		func(month int, months []projection.CapitalProjectionMonth) float64 {
@@ -38,6 +40,8 @@ func ProjectCapital(
 			return stopCriterion.ShouldStop(capitalHistory(months))
 		},
 	)
+
+	return capitalHistory(res), err
 }
 
 // FindTarget finds a transaction amount that, combined with startingCapital,
@@ -50,12 +54,12 @@ func FindTarget(
 	interestRate InterestRateGenerator,
 	maxIterations int,
 	tolerance float64,
-) (float64, projection.CapitalProjectionResult, error) {
+) (float64, CapitalHistoryReader, error) {
 	if startingCapital < 0 || endingCapital < 0 {
-		return 0, projection.CapitalProjectionResult{}, errors.New("starting and ending capitals must be greater than 0")
+		return 0, nil, errors.New("starting and ending capitals must be greater than 0")
 	}
 
-	transactionFunc := func(x float64) (float64, projection.CapitalProjectionResult, error) {
+	transactionFunc := func(x float64) (float64, CapitalHistoryReader, error) {
 		res, err := ProjectCapital(
 			startingCapital,
 			duration,
@@ -64,14 +68,14 @@ func FindTarget(
 			NoStop{},
 		)
 		if err != nil {
-			return 0, projection.CapitalProjectionResult{}, err
+			return 0, res, err
 		}
-		lastCapital := res.Months[len(res.Months)-1].Capital
+		lastCapital := res.Capital(res.Len() - 1)
 		return lastCapital - endingCapital, res, nil
 	}
 	diff, res, err := transactionFunc(0)
 	if err != nil {
-		return 0, projection.CapitalProjectionResult{}, err
+		return 0, nil, err
 	}
 	if diff == 0 {
 		return 0, res, nil
@@ -82,6 +86,11 @@ func FindTarget(
 	return numeric.Bisect(transactionFunc, -maxCapital, maxCapital, tolerance, maxIterations)
 }
 
+type ProjectMonteCarloTrial struct {
+	Duration      int
+	EndingCapital float64
+}
+
 func ProjectMonteCarlo(
 	startingCapital float64,
 	duration int,
@@ -89,15 +98,15 @@ func ProjectMonteCarlo(
 	ir NormalDistInterestRate,
 	sc Stopper,
 	mcc stochastic.MonteCarloConfig,
-) []projection.CapitalProjectionResult {
+) ([]ProjectMonteCarloTrial, error) {
 	if ir.InterestRateInterval <= 0 {
-		return nil
+		return nil, errors.New("interest rate interval must be higher than zero")
 	}
 
 	rateGen := stochastic.LogNormalGenerator(ir.Mean, ir.Stddev)
 	periods := duration/ir.InterestRateInterval + 1
 
-	results, err := stochastic.RunMonteCarlo(mcc, func(rng *rand.Rand, _ int) (projection.CapitalProjectionResult, error) {
+	results, err := stochastic.RunMonteCarlo(mcc, func(rng *rand.Rand, _ int) (ProjectMonteCarloTrial, error) {
 		rates := rateGen(rng, periods)
 		res, err := ProjectCapital(
 			startingCapital,
@@ -107,18 +116,21 @@ func ProjectMonteCarlo(
 			sc,
 		)
 		if err != nil {
-			return projection.CapitalProjectionResult{}, err
+			return ProjectMonteCarloTrial{}, err
 		}
-		return res, nil
+		return ProjectMonteCarloTrial{
+			Duration:      res.Len() - 1,
+			EndingCapital: res.Capital(res.Len() - 1),
+		}, nil
 	})
 	if err != nil {
-		return nil
+		return nil, err
 	}
 
-	return results
+	return results, nil
 }
 
-func FindTargetMC(
+func FindTargetMonteCarlo(
 	startingCapital float64,
 	endingCapital float64,
 	duration int,

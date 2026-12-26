@@ -15,16 +15,6 @@ func assertAlmostEqual(t *testing.T, got, want float64) {
 	}
 }
 
-func assertProjectionSummary(t *testing.T, result CapitalProjectionResult, expectedCapital []float64) {
-	t.Helper()
-
-	wantDuration := len(expectedCapital) - 1
-	if result.Duration != wantDuration {
-		t.Errorf("got duration %d, want %d", result.Duration, wantDuration)
-	}
-	assertAlmostEqual(t, result.EndingCapital, expectedCapital[wantDuration])
-}
-
 func testFixedInterestRate(rate float64, interval int) InterestRate {
 	return func(month int, _ []CapitalProjectionMonth) float64 {
 		if (month+1)%interval == 0 {
@@ -231,10 +221,10 @@ func TestSimulate(t *testing.T) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 
-			if len(result.Months) != len(tt.expectedCapital) {
+			if len(result) != len(tt.expectedCapital) {
 				t.Fatalf(
 					"got %d months, want %d",
-					len(result.Months),
+					len(result),
 					len(tt.expectedCapital),
 				)
 			}
@@ -242,26 +232,24 @@ func TestSimulate(t *testing.T) {
 			for i, expected := range tt.expectedCapital {
 				assertAlmostEqual(
 					t,
-					result.Months[i].Capital,
+					result[i].Capital,
 					expected,
 				)
 			}
 
 			if len(tt.expectedTransactions) != 0 {
-				if len(result.Months) != len(tt.expectedTransactions) {
+				if len(result) != len(tt.expectedTransactions) {
 					t.Fatalf(
 						"got %d transaction entries, want %d",
-						len(result.Months),
+						len(result),
 						len(tt.expectedTransactions),
 					)
 				}
 
 				for i, expected := range tt.expectedTransactions {
-					assertAlmostEqual(t, result.Months[i].Transaction, expected)
+					assertAlmostEqual(t, result[i].Transaction, expected)
 				}
 			}
-
-			assertProjectionSummary(t, result, tt.expectedCapital)
 		})
 	}
 }
@@ -278,11 +266,10 @@ func TestSimulateStopsWhenCriterionIsMet(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(result.Months) != 4 {
-		t.Fatalf("got %d months, want 4", len(result.Months))
+	if len(result) != 4 {
+		t.Fatalf("got %d months, want 4", len(result))
 	}
 
-	lastMonth := result.Months[len(result.Months)-1]
+	lastMonth := result[len(result)-1]
 	assertAlmostEqual(t, lastMonth.Capital, 1300)
-	assertProjectionSummary(t, result, []float64{1000, 1100, 1200, 1300})
 }

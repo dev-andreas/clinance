@@ -65,13 +65,7 @@ func run(_ context.Context, cmd *ucli.Command) error {
 }
 
 func investTransaction(in input) business.TransactionGenerator {
-	if in.increase == 0 {
-		return business.FixedTransaction{
-			Transaction: in.investment,
-			Interval:    in.investmentInterval,
-		}
-	}
-	return business.FixedTransactionWithExponentialGrowth{
+	return business.ExponentialTransaction{
 		Transaction:    in.investment,
 		Interval:       in.investmentInterval,
 		Growth:         in.increase,

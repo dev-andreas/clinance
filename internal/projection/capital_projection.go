@@ -11,12 +11,6 @@ type CapitalProjectionMonth struct {
 	Transaction   float64
 }
 
-type CapitalProjectionResult struct {
-	EndingCapital float64
-	Duration int
-	Months []CapitalProjectionMonth
-}
-
 type InterestRate = func(int, []CapitalProjectionMonth) float64
 type Transaction = func(int, []CapitalProjectionMonth) float64
 type StopCriterion = func([]CapitalProjectionMonth) bool
@@ -44,31 +38,27 @@ func ProjectCapital(
 	transaction Transaction, // deposit / withdrawal per month
 	interestRate InterestRate, // annual effective interest rate
 	stopCriterion StopCriterion, // criterion to stop at the end of the month
-) (CapitalProjectionResult, error) {
+) ([]CapitalProjectionMonth, error) {
 
 	if duration <= 0 {
-		return CapitalProjectionResult{}, errors.New("invalid duration: must be greater than 0")
+		return nil, errors.New("invalid duration: must be greater than 0")
 	}
 
-	simulationResult := CapitalProjectionResult{
-		EndingCapital:  30,
-		Duration: 10,
-		Months: []CapitalProjectionMonth{
-			{startingCapital, 0},
-		},
-	}
+	simulationResult := []CapitalProjectionMonth{
+		{startingCapital, 0},
+	};
 
 	lastInterestMonth := -1
 
 	for month := range duration {
-		t := transaction(month, simulationResult.Months)
+		t := transaction(month, simulationResult)
 
-		monthStart := simulationResult.Months[month]
+		monthStart := simulationResult[month]
 
 		// Apply monthly savings/withdrawals.
 		capital := monthStart.Capital + t
 
-		annualRate := interestRate(month, simulationResult.Months)
+		annualRate := interestRate(month, simulationResult)
 
 		if annualRate != 0 {
 			// Convert annual effective interest rate to the
@@ -77,7 +67,7 @@ func ProjectCapital(
 
 			// Interest applies only to capital present at the
 			// beginning of the interval.
-			capital += simulationResult.Months[lastInterestMonth+1].Capital * intervalRate
+			capital += simulationResult[lastInterestMonth+1].Capital * intervalRate
 
 			lastInterestMonth = month
 		}
@@ -87,18 +77,15 @@ func ProjectCapital(
 			Transaction: t,
 		}
 
-		simulationResult.Months = append(
-			simulationResult.Months,
+		simulationResult = append(
+			simulationResult,
 			monthEnd,
 		)
 
-		if stopCriterion(simulationResult.Months) {
+		if stopCriterion(simulationResult) {
 			break
 		}
 	}
-
-	simulationResult.Duration = len(simulationResult.Months) - 1
-	simulationResult.EndingCapital = simulationResult.Months[simulationResult.Duration].Capital
 
 	return simulationResult, nil
 }

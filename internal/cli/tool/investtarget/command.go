@@ -113,15 +113,10 @@ func parseInput(cmd *ucli.Command) (input, error) {
 		return input{}, args.FlagError(cmd, "investment-increase", err)
 	}
 
-	var investment business.TransactionScheduler = business.FixedTransactionSchedule{
-		Interval: investmentInterval,
-	}
-	if increase != 0 {
-		investment = business.ExponentialTransactionSchedule{
-			Interval:       investmentInterval,
-			Growth:         increase,
-			GrowthInterval: increaseInterval,
-		}
+	investment := business.ExponentialTransactionSchedule{
+		Interval:       investmentInterval,
+		Growth:         increase,
+		GrowthInterval: increaseInterval,
 	}
 
 	format, err := output.ParseFormat(cmd.String("format"))

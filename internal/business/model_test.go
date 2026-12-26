@@ -51,7 +51,7 @@ func TestFixedInterestRateWithSimulation(t *testing.T) {
 	result, err := ProjectCapital(
 		1000,
 		12,
-		FixedTransaction{Transaction: 0, Interval: 1},
+		ExponentialTransaction{Transaction: 0, Interval: 1},
 		FixedInterestRate{Rate: 0.06, Interval: 12},
 		NoStop{},
 	)
@@ -59,22 +59,18 @@ func TestFixedInterestRateWithSimulation(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(result.Months) != 13 {
-		t.Fatalf("got %d months, want 13", len(result.Months))
+	if result.Len() != 13 {
+		t.Fatalf("got %d months, want 13", result.Len())
 	}
 
-	assertAlmostEqual(t, result.Months[12].Capital, 1060)
-	if result.Duration != 12 {
-		t.Errorf("got duration %d, want 12", result.Duration)
-	}
-	assertAlmostEqual(t, result.EndingCapital, 1060)
+	assertAlmostEqual(t, result.Capital(12), 1060)
 }
 
 func TestFixedInterestRateWithSimulationTwoYears(t *testing.T) {
 	result, err := ProjectCapital(
 		1000,
 		24,
-		FixedTransaction{Transaction: 0, Interval: 1},
+		ExponentialTransaction{Transaction: 0, Interval: 1},
 		FixedInterestRate{Rate: 0.06, Interval: 12},
 		NoStop{},
 	)
@@ -82,15 +78,11 @@ func TestFixedInterestRateWithSimulationTwoYears(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(result.Months) != 25 {
-		t.Fatalf("got %d months, want 25", len(result.Months))
+	if result.Len() != 25 {
+		t.Fatalf("got %d months, want 25", result.Len())
 	}
 
-	assertAlmostEqual(t, result.Months[24].Capital, 1123.6)
-	if result.Duration != 24 {
-		t.Errorf("got duration %d, want 24", result.Duration)
-	}
-	assertAlmostEqual(t, result.EndingCapital, 1123.6)
+	assertAlmostEqual(t, result.Capital(24), 1123.6)
 }
 
 func TestNoStop(t *testing.T) {
@@ -162,7 +154,7 @@ func TestStopGreaterEqualsStopsSimulation(t *testing.T) {
 	result, err := ProjectCapital(
 		1000,
 		12,
-		FixedTransaction{Transaction: 100, Interval: 1},
+		ExponentialTransaction{Transaction: 100, Interval: 1},
 		FixedInterestRate{Rate: 0, Interval: 1},
 		StopGreaterEquals{EndingCapital: 1300},
 	)
@@ -171,16 +163,11 @@ func TestStopGreaterEqualsStopsSimulation(t *testing.T) {
 	}
 
 	// Starting capital plus three deposits of 100 reach the target.
-	if len(result.Months) != 4 {
-		t.Fatalf("got %d months, want 4", len(result.Months))
+	if result.Len() != 4 {
+		t.Fatalf("got %d months, want 4", result.Len())
 	}
 
-	lastMonth := result.Months[len(result.Months)-1]
-	assertAlmostEqual(t, lastMonth.Capital, 1300)
-	if result.Duration != 3 {
-		t.Errorf("got duration %d, want 3", result.Duration)
-	}
-	assertAlmostEqual(t, result.EndingCapital, 1300)
+	assertAlmostEqual(t, result.Capital(result.Len()-1), 1300)
 }
 
 func TestStopLessEquals(t *testing.T) {
@@ -231,7 +218,7 @@ func TestStopLessEqualsStopsSimulation(t *testing.T) {
 	result, err := ProjectCapital(
 		1000,
 		12,
-		FixedTransaction{Transaction: -100, Interval: 1},
+		ExponentialTransaction{Transaction: -100, Interval: 1},
 		FixedInterestRate{Rate: 0, Interval: 1},
 		StopLessEquals{EndingCapital: 700},
 	)
@@ -240,16 +227,11 @@ func TestStopLessEqualsStopsSimulation(t *testing.T) {
 	}
 
 	// Starting capital minus three withdrawals of 100 reach the target.
-	if len(result.Months) != 4 {
-		t.Fatalf("got %d months, want 4", len(result.Months))
+	if result.Len() != 4 {
+		t.Fatalf("got %d months, want 4", result.Len())
 	}
 
-	lastMonth := result.Months[len(result.Months)-1]
-	assertAlmostEqual(t, lastMonth.Capital, 700)
-	if result.Duration != 3 {
-		t.Errorf("got duration %d, want 3", result.Duration)
-	}
-	assertAlmostEqual(t, result.EndingCapital, 700)
+	assertAlmostEqual(t, result.Capital(result.Len()-1), 700)
 }
 
 func capitalHistoryWithCapitals(capitals ...float64) capitalHistory {
@@ -263,7 +245,7 @@ func capitalHistoryWithCapitals(capitals ...float64) capitalHistory {
 func assertTransactionAmounts(
 	t *testing.T,
 	transaction TransactionGenerator,
-	history CapitalProjectionReader,
+	history CapitalHistoryReader,
 	want []float64,
 ) {
 	t.Helper()
@@ -294,37 +276,32 @@ func assertSimulation(
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(result.Months) != len(wantCapital) {
+	if result.Len() != len(wantCapital) {
 		t.Fatalf(
 			"got %d months, want %d",
-			len(result.Months),
+			result.Len(),
 			len(wantCapital),
 		)
 	}
 
 	for i, expected := range wantCapital {
-		assertAlmostEqual(t, result.Months[i].Capital, expected)
+		assertAlmostEqual(t, result.Capital(i), expected)
 	}
 
-	if len(result.Months) != len(wantTransactions) {
+	if result.Len() != len(wantTransactions) {
 		t.Fatalf(
 			"got %d transaction entries, want %d",
-			len(result.Months),
+			result.Len(),
 			len(wantTransactions),
 		)
 	}
 
 	for i, expected := range wantTransactions {
-		assertAlmostEqual(t, result.Months[i].Transaction, expected)
+		assertAlmostEqual(t, result.Transaction(i), expected)
 	}
-
-	if result.Duration != len(wantCapital)-1 {
-		t.Errorf("got duration %d, want %d", result.Duration, len(wantCapital)-1)
-	}
-	assertAlmostEqual(t, result.EndingCapital, wantCapital[len(wantCapital)-1])
 }
 
-func TestFixedTransaction(t *testing.T) {
+func TestExponentialTransactionWithZeroGrowth(t *testing.T) {
 	tests := []struct {
 		name                string
 		transaction         float64
@@ -359,13 +336,13 @@ func TestFixedTransaction(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			transaction := FixedTransaction{Transaction: tt.transaction, Interval: tt.transactionInterval}
+			transaction := ExponentialTransaction{Transaction: tt.transaction, Interval: tt.transactionInterval}
 			assertTransactionAmounts(t, transaction, nil, tt.want)
 		})
 	}
 }
 
-func TestFixedTransactionDepositsAndWithdrawalsInSimulation(t *testing.T) {
+func TestExponentialTransactionWithZeroGrowthDepositsAndWithdrawalsInSimulation(t *testing.T) {
 	tests := []struct {
 		name                string
 		transaction         float64
@@ -409,7 +386,7 @@ func TestFixedTransactionDepositsAndWithdrawalsInSimulation(t *testing.T) {
 				t,
 				1000,
 				len(tt.wantCapital)-1,
-				FixedTransaction{Transaction: tt.transaction, Interval: tt.transactionInterval},
+				ExponentialTransaction{Transaction: tt.transaction, Interval: tt.transactionInterval},
 				tt.wantCapital,
 				tt.wantTransactions,
 			)
@@ -417,7 +394,7 @@ func TestFixedTransactionDepositsAndWithdrawalsInSimulation(t *testing.T) {
 	}
 }
 
-func TestFixedTransactionWithExponentialGrowth(t *testing.T) {
+func TestExponentialTransaction(t *testing.T) {
 	tests := []struct {
 		name                      string
 		initialTransaction        float64
@@ -454,7 +431,7 @@ func TestFixedTransactionWithExponentialGrowth(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			transaction := FixedTransactionWithExponentialGrowth{Transaction: tt.initialTransaction, Interval: tt.transactionInterval, Growth: tt.transactionGrowth, GrowthInterval: tt.transactionGrowthInterval}
+			transaction := ExponentialTransaction{Transaction: tt.initialTransaction, Interval: tt.transactionInterval, Growth: tt.transactionGrowth, GrowthInterval: tt.transactionGrowthInterval}
 			assertTransactionAmounts(t, transaction, nil, tt.want)
 		})
 	}

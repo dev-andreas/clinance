@@ -4,18 +4,22 @@ import (
 	"math"
 	"testing"
 
-	"github.com/dev-andreas/clinance/internal/projection"
+	"github.com/dev-andreas/clinance/internal/business"
 )
 
+type testCapitalHistory struct {
+	capitals     []float64
+	transactions []float64
+}
+
+func (h testCapitalHistory) Len() int                      { return len(h.capitals) }
+func (h testCapitalHistory) Capital(month int) float64     { return h.capitals[month] }
+func (h testCapitalHistory) Transaction(month int) float64 { return h.transactions[month] }
+
 func TestToProjectCapitalVM(t *testing.T) {
-	result := ToProjectCapitalVM(projection.CapitalProjectionResult{
-		EndingCapital:  120,
-		Duration: 2,
-		Months: []projection.CapitalProjectionMonth{
-			{Capital: 100},
-			{Capital: 110, Transaction: 10},
-			{Capital: 120, Transaction: 10},
-		},
+	result := ToProjectCapitalVM(testCapitalHistory{
+		capitals:     []float64{100, 110, 120},
+		transactions: []float64{0, 10, 10},
 	})
 
 	if result.EndingCapital != 120 || result.Duration != 2 {
@@ -35,10 +39,9 @@ func TestToProjectCapitalVM(t *testing.T) {
 }
 
 func TestToFindTargetVM(t *testing.T) {
-	result := ToFindTargetVM(15, projection.CapitalProjectionResult{
-		EndingCapital:  120,
-		Duration: 1,
-		Months:   []projection.CapitalProjectionMonth{{Capital: 100}, {Capital: 120}},
+	result := ToFindTargetVM(15, testCapitalHistory{
+		capitals:     []float64{100, 120},
+		transactions: []float64{0, 20},
 	})
 
 	if result.Target != 15 {
@@ -50,7 +53,7 @@ func TestToFindTargetVM(t *testing.T) {
 }
 
 func TestToProjectCapitalMonteCarloVM(t *testing.T) {
-	result, err := ToProjectCapitalMonteCarloVM([]projection.CapitalProjectionResult{
+	result, err := ToProjectCapitalMonteCarloVM([]business.ProjectMonteCarloTrial{
 		{EndingCapital: 10, Duration: 1},
 		{EndingCapital: 20, Duration: 2},
 		{EndingCapital: 30, Duration: 3},
@@ -58,11 +61,17 @@ func TestToProjectCapitalMonteCarloVM(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToProjectCapitalMonteCarloVM() error = %v", err)
 	}
-	if result.Mean != 20 || result.Min != 10 || result.Max != 30 {
-		t.Errorf("summary = %+v, want mean 20, min 10, max 30", result.MonteCarloSummary)
+	if result.EndingCapital.Mean != 20 || result.EndingCapital.Min != 10 || result.EndingCapital.Max != 30 {
+		t.Errorf("ending capital summary = %+v, want mean 20, min 10, max 30", result.EndingCapital)
 	}
-	if result.Percentiles[5] != 11 || result.Percentiles[50] != 20 || result.Percentiles[95] != 29 {
-		t.Errorf("percentiles = %v, want p5=11, p50=20, p95=29", result.Percentiles)
+	if result.EndingCapital.Percentiles[5] != 11 || result.EndingCapital.Percentiles[50] != 20 || result.EndingCapital.Percentiles[95] != 29 {
+		t.Errorf("ending capital percentiles = %v, want p5=11, p50=20, p95=29", result.EndingCapital.Percentiles)
+	}
+	if result.Duration.Mean != 2 || result.Duration.Min != 1 || result.Duration.Max != 3 {
+		t.Errorf("duration summary = %+v, want mean 2, min 1, max 3", result.Duration)
+	}
+	if result.Duration.Percentiles[5] != 1.1 || result.Duration.Percentiles[50] != 2 || result.Duration.Percentiles[95] != 2.9 {
+		t.Errorf("duration percentiles = %v, want p5=1.1, p50=2, p95=2.9", result.Duration.Percentiles)
 	}
 	if len(result.Results) != 3 || result.Results[2] != (ProjectCapitalResult{EndingCapital: 30, Duration: 3}) {
 		t.Errorf("results = %+v, want all trial summaries", result.Results)
