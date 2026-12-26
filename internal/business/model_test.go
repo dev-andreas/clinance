@@ -67,7 +67,7 @@ func TestFixedInterestRateWithSimulation(t *testing.T) {
 	if result.Duration != 12 {
 		t.Errorf("got duration %d, want 12", result.Duration)
 	}
-	assertAlmostEqual(t, result.Capital, 1060)
+	assertAlmostEqual(t, result.EndingCapital, 1060)
 }
 
 func TestFixedInterestRateWithSimulationTwoYears(t *testing.T) {
@@ -90,7 +90,7 @@ func TestFixedInterestRateWithSimulationTwoYears(t *testing.T) {
 	if result.Duration != 24 {
 		t.Errorf("got duration %d, want 24", result.Duration)
 	}
-	assertAlmostEqual(t, result.Capital, 1123.6)
+	assertAlmostEqual(t, result.EndingCapital, 1123.6)
 }
 
 func TestNoStop(t *testing.T) {
@@ -180,7 +180,7 @@ func TestStopGreaterEqualsStopsSimulation(t *testing.T) {
 	if result.Duration != 3 {
 		t.Errorf("got duration %d, want 3", result.Duration)
 	}
-	assertAlmostEqual(t, result.Capital, 1300)
+	assertAlmostEqual(t, result.EndingCapital, 1300)
 }
 
 func TestStopLessEquals(t *testing.T) {
@@ -249,7 +249,7 @@ func TestStopLessEqualsStopsSimulation(t *testing.T) {
 	if result.Duration != 3 {
 		t.Errorf("got duration %d, want 3", result.Duration)
 	}
-	assertAlmostEqual(t, result.Capital, 700)
+	assertAlmostEqual(t, result.EndingCapital, 700)
 }
 
 func capitalHistoryWithCapitals(capitals ...float64) capitalHistory {
@@ -321,7 +321,7 @@ func assertSimulation(
 	if result.Duration != len(wantCapital)-1 {
 		t.Errorf("got duration %d, want %d", result.Duration, len(wantCapital)-1)
 	}
-	assertAlmostEqual(t, result.Capital, wantCapital[len(wantCapital)-1])
+	assertAlmostEqual(t, result.EndingCapital, wantCapital[len(wantCapital)-1])
 }
 
 func TestFixedTransaction(t *testing.T) {

@@ -5,16 +5,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dev-andreas/clinance/internal/projection"
+	"github.com/dev-andreas/clinance/internal/viewmodel"
 )
 
-func sampleResult() projection.CapitalProjectionResult {
-	return projection.CapitalProjectionResult{
-		Months: []projection.CapitalProjectionMonth{
-			{Capital: 1000},
-			{Capital: 1100, Transaction: 100},
-			{Capital: 1050, Transaction: -50},
-		},
+func sampleResult() []viewmodel.CapitalProjectionMonth {
+	return []viewmodel.CapitalProjectionMonth{
+		{Month: 0, Capital: 1000},
+		{Month: 1, Capital: 1100, Transaction: 100},
+		{Month: 2, Capital: 1050, Transaction: -50},
 	}
 }
 

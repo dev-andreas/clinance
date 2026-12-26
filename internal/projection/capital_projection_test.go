@@ -22,7 +22,7 @@ func assertProjectionSummary(t *testing.T, result CapitalProjectionResult, expec
 	if result.Duration != wantDuration {
 		t.Errorf("got duration %d, want %d", result.Duration, wantDuration)
 	}
-	assertAlmostEqual(t, result.Capital, expectedCapital[wantDuration])
+	assertAlmostEqual(t, result.EndingCapital, expectedCapital[wantDuration])
 }
 
 func testFixedInterestRate(rate float64, interval int) InterestRate {
@@ -285,22 +285,4 @@ func TestSimulateStopsWhenCriterionIsMet(t *testing.T) {
 	lastMonth := result.Months[len(result.Months)-1]
 	assertAlmostEqual(t, lastMonth.Capital, 1300)
 	assertProjectionSummary(t, result, []float64{1000, 1100, 1200, 1300})
-}
-
-func TestProjectCapitalPopulatesResultWithoutMonths(t *testing.T) {
-	result, err := ProjectCapital(
-		1000,
-		5,
-		testFixedTransaction(100, 1),
-		testFixedInterestRate(0, 1),
-		testNoStop(),
-	)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	want := CapitalProjectionResultWithoutMonths{Capital: 1500, Duration: 5}
-	if got := result.CapitalProjectionResultWithoutMonths; got != want {
-		t.Errorf("got %+v, want %+v", got, want)
-	}
 }

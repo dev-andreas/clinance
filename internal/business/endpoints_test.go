@@ -47,8 +47,8 @@ func assertResultSummary(t *testing.T, res projection.CapitalProjectionResult, w
 	if res.Duration != wantDuration {
 		t.Errorf("duration = %d, want %d", res.Duration, wantDuration)
 	}
-	if !almostEqual(res.Capital, wantCapital, 1e-4) {
-		t.Errorf("capital = %v, want %v", res.Capital, wantCapital)
+	if !almostEqual(res.EndingCapital, wantCapital, 1e-4) {
+		t.Errorf("capital = %v, want %v", res.EndingCapital, wantCapital)
 	}
 }
 
@@ -233,8 +233,8 @@ func TestProjectMonteCarlo_ZeroVolatilityMatchesDeterministicProjection(t *testi
 		if res.Duration != 12 {
 			t.Fatalf("run %d duration = %d, want 12", i, res.Duration)
 		}
-		if !almostEqual(res.Capital, 2200, 1e-9) {
-			t.Fatalf("run %d capital = %v, want 2200", i, res.Capital)
+		if !almostEqual(res.EndingCapital, 2200, 1e-9) {
+			t.Fatalf("run %d capital = %v, want 2200", i, res.EndingCapital)
 		}
 	}
 }
@@ -249,8 +249,8 @@ func TestProjectMonteCarlo_WithWithdrawal(t *testing.T) {
 		if res.Duration != 12 {
 			t.Fatalf("run %d duration = %d, want 12", i, res.Duration)
 		}
-		if !almostEqual(res.Capital, -200, 1e-9) {
-			t.Fatalf("run %d capital = %v, want -200", i, res.Capital)
+		if !almostEqual(res.EndingCapital, -200, 1e-9) {
+			t.Fatalf("run %d capital = %v, want -200", i, res.EndingCapital)
 		}
 	}
 }
@@ -273,8 +273,8 @@ func TestProjectMonteCarlo_UsesInterestRateInterval(t *testing.T) {
 			t.Fatal(err)
 		}
 		for i, res := range results {
-			if res.Duration != want.Duration || !almostEqual(res.Capital, want.Capital, 1e-9) {
-				t.Fatalf("interval %d run %d = %+v, want %+v", interval, i, res, want.CapitalProjectionResultWithoutMonths)
+			if res.Duration != want.Duration || !almostEqual(res.EndingCapital, want.EndingCapital, 1e-9) {
+				t.Fatalf("interval %d run %d = %+v, want %+v", interval, i, res, want)
 			}
 		}
 	}
@@ -288,11 +288,11 @@ func TestProjectMonteCarlo_ReproducibleForSameSeed(t *testing.T) {
 	a := ProjectMonteCarlo(1000, 24, transaction, ir, NoStop{}, cfg)
 	b := ProjectMonteCarlo(1000, 24, transaction, ir, NoStop{}, cfg)
 	for i := range a {
-		if a[i] != b[i] {
+		if a[i].EndingCapital != b[i].EndingCapital || a[i].Duration != b[i].Duration {
 			t.Fatalf("run %d not reproducible: %v != %v", i, a[i], b[i])
 		}
 	}
-	if a[0].Capital == a[1].Capital {
+	if a[0].EndingCapital == a[1].EndingCapital {
 		t.Fatal("different runs produced identical capital")
 	}
 }
@@ -304,7 +304,7 @@ func TestProjectMonteCarlo_RespectsStopCriterion(t *testing.T) {
 
 	results := ProjectMonteCarlo(0, 120, transaction, ir, StopGreaterEquals{EndingCapital: 250}, cfg)
 	for i, res := range results {
-		if res.Duration != 3 || !almostEqual(res.Capital, 300, 1e-9) {
+		if res.Duration != 3 || !almostEqual(res.EndingCapital, 300, 1e-9) {
 			t.Fatalf("run %d = %+v, want duration 3 and capital 300", i, res)
 		}
 	}
@@ -332,7 +332,7 @@ func TestFindTargetMC_ZeroVolatilityMatchesDeterministicTarget(t *testing.T) {
 	ir := NormalDistInterestRate{InterestRateInterval: 12, Mean: 0.05, Stddev: 0}
 	cfg := stochastic.MonteCarloConfig{Runs: 5, Seed: 42, Workers: 2}
 
-	wantQuantity, wantRes, err := FindTarget(
+	wantQuantity, _, err := FindTarget(
 		1000, 100000, 120,
 		inv,
 		InterestRateArray{Rates: []float64{ir.Mean}, Interval: ir.InterestRateInterval},
@@ -350,11 +350,8 @@ func TestFindTargetMC_ZeroVolatilityMatchesDeterministicTarget(t *testing.T) {
 		t.Fatalf("len(results) = %d, want %d", len(results), cfg.Runs)
 	}
 	for i, res := range results {
-		if !almostEqual(res.Quantity, wantQuantity, 1e-6) {
-			t.Fatalf("run %d quantity = %v, want %v", i, res.Quantity, wantQuantity)
-		}
-		if res.Duration != wantRes.Duration || !almostEqual(res.Capital, wantRes.Capital, 0.01) {
-			t.Fatalf("run %d = %+v, want %+v", i, res.CapitalProjectionResultWithoutMonths, wantRes.CapitalProjectionResultWithoutMonths)
+		if !almostEqual(res, wantQuantity, 1e-6) {
+			t.Fatalf("run %d quantity = %v, want %v", i, res, wantQuantity)
 		}
 	}
 }
@@ -365,7 +362,7 @@ func TestFindTargetMC_UsesInterestRateInterval(t *testing.T) {
 
 	for _, interval := range []int{1, 6, 12} {
 		ir := NormalDistInterestRate{InterestRateInterval: interval, Mean: 0.06, Stddev: 0}
-		wantQuantity, wantRes, err := FindTarget(
+		wantQuantity, _, err := FindTarget(
 			1000, 5000, 12,
 			inv,
 			InterestRateArray{Rates: []float64{ir.Mean}, Interval: interval},
@@ -380,11 +377,8 @@ func TestFindTargetMC_UsesInterestRateInterval(t *testing.T) {
 			t.Fatal(err)
 		}
 		for i, res := range results {
-			if !almostEqual(res.Quantity, wantQuantity, 1e-6) {
-				t.Fatalf("interval %d run %d quantity = %v, want %v", interval, i, res.Quantity, wantQuantity)
-			}
-			if res.Duration != wantRes.Duration || !almostEqual(res.Capital, wantRes.Capital, 0.01) {
-				t.Fatalf("interval %d run %d = %+v, want %+v", interval, i, res.CapitalProjectionResultWithoutMonths, wantRes.CapitalProjectionResultWithoutMonths)
+			if !almostEqual(res, wantQuantity, 1e-6) {
+				t.Fatalf("interval %d run %d quantity = %v, want %v", interval, i, res, wantQuantity)
 			}
 		}
 	}
@@ -400,8 +394,8 @@ func TestFindTargetMC_FindsWithdrawalWhenStartingAboveTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, res := range results {
-		if res.Quantity >= 0 || res.Duration != 12 || !almostEqual(res.Capital, 500, 0.01) {
-			t.Fatalf("run %d = %+v, want a negative transaction, duration 12, capital ~500", i, res)
+		if res >= 0 {
+			t.Fatalf("run %d quantity = %v, want a negative transaction", i, res)
 		}
 	}
 }
@@ -423,11 +417,8 @@ func TestFindTargetMC_ReproducibleForSameSeedAndPerTrialQuantity(t *testing.T) {
 		if a[i] != b[i] {
 			t.Fatalf("run %d not reproducible: %+v != %+v", i, a[i], b[i])
 		}
-		if !almostEqual(a[i].Capital, 100000, 0.01) {
-			t.Fatalf("run %d capital = %v, want ~100000", i, a[i].Capital)
-		}
 	}
-	if a[0].Quantity == a[1].Quantity {
+	if a[0] == a[1] {
 		t.Fatal("different trials produced identical quantities")
 	}
 }

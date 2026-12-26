@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/dev-andreas/clinance/internal/projection"
+	"github.com/dev-andreas/clinance/internal/viewmodel"
 )
 
 type Format string
@@ -43,11 +43,11 @@ type outputRow struct {
 	Transaction float64
 }
 
-func Write(w io.Writer, format Format, result projection.CapitalProjectionResult) error {
-	rows := make([]outputRow, len(result.Months))
-	for i, month := range result.Months {
+func Write(w io.Writer, format Format, months []viewmodel.CapitalProjectionMonth) error {
+	rows := make([]outputRow, len(months))
+	for i, month := range months {
 		rows[i] = outputRow{
-			Month:       i,
+			Month:       month.Month,
 			Capital:     month.Capital,
 			Transaction: month.Transaction,
 		}

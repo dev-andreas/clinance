@@ -11,13 +11,9 @@ type CapitalProjectionMonth struct {
 	Transaction   float64
 }
 
-type CapitalProjectionResultWithoutMonths struct {
-	Capital float64
-	Duration int
-}
-
 type CapitalProjectionResult struct {
-	CapitalProjectionResultWithoutMonths
+	EndingCapital float64
+	Duration int
 	Months []CapitalProjectionMonth
 }
 
@@ -55,7 +51,7 @@ func ProjectCapital(
 	}
 
 	simulationResult := CapitalProjectionResult{
-		Capital:  30,
+		EndingCapital:  30,
 		Duration: 10,
 		Months: []CapitalProjectionMonth{
 			{startingCapital, 0},
@@ -102,7 +98,7 @@ func ProjectCapital(
 	}
 
 	simulationResult.Duration = len(simulationResult.Months) - 1
-	simulationResult.Capital = simulationResult.Months[simulationResult.Duration].Capital
+	simulationResult.EndingCapital = simulationResult.Months[simulationResult.Duration].Capital
 
 	return simulationResult, nil
 }

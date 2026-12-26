@@ -7,6 +7,7 @@ import (
 	"github.com/dev-andreas/clinance/internal/business"
 	"github.com/dev-andreas/clinance/internal/cli/args"
 	"github.com/dev-andreas/clinance/internal/cli/output"
+	"github.com/dev-andreas/clinance/internal/viewmodel"
 	ucli "github.com/urfave/cli/v3"
 )
 
@@ -59,7 +60,8 @@ func run(_ context.Context, cmd *ucli.Command) error {
 		return err
 	}
 
-	return output.Write(cmd.Writer, in.format, result)
+	vm := viewmodel.ToProjectCapitalVM(result)
+	return output.Write(cmd.Writer, in.format, vm.Months)
 }
 
 func investTransaction(in input) business.TransactionGenerator {

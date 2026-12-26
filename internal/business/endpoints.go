@@ -89,7 +89,7 @@ func ProjectMonteCarlo(
 	ir NormalDistInterestRate,
 	sc Stopper,
 	mcc stochastic.MonteCarloConfig,
-) []projection.CapitalProjectionResultWithoutMonths {
+) []projection.CapitalProjectionResult {
 	if ir.InterestRateInterval <= 0 {
 		return nil
 	}
@@ -97,7 +97,7 @@ func ProjectMonteCarlo(
 	rateGen := stochastic.LogNormalGenerator(ir.Mean, ir.Stddev)
 	periods := duration/ir.InterestRateInterval + 1
 
-	results, err := stochastic.RunMonteCarlo(mcc, func(rng *rand.Rand, _ int) (projection.CapitalProjectionResultWithoutMonths, error) {
+	results, err := stochastic.RunMonteCarlo(mcc, func(rng *rand.Rand, _ int) (projection.CapitalProjectionResult, error) {
 		rates := rateGen(rng, periods)
 		res, err := ProjectCapital(
 			startingCapital,
@@ -107,20 +107,15 @@ func ProjectMonteCarlo(
 			sc,
 		)
 		if err != nil {
-			return projection.CapitalProjectionResultWithoutMonths{}, err
+			return projection.CapitalProjectionResult{}, err
 		}
-		return res.CapitalProjectionResultWithoutMonths, nil
+		return res, nil
 	})
 	if err != nil {
 		return nil
 	}
 
 	return results
-}
-
-type FindTargetMCResult struct {
-	projection.CapitalProjectionResultWithoutMonths
-	Quantity float64
 }
 
 func FindTargetMC(
@@ -132,7 +127,7 @@ func FindTargetMC(
 	maxIterations int,
 	tolerance float64,
 	mcc stochastic.MonteCarloConfig,
-) ([]FindTargetMCResult, error) {
+) ([]float64, error) {
 	if ir.InterestRateInterval <= 0 {
 		return nil, errors.New("invalid interest rate interval: must be greater than 0")
 	}
@@ -143,9 +138,9 @@ func FindTargetMC(
 	rateGen := stochastic.LogNormalGenerator(ir.Mean, ir.Stddev)
 	periods := duration/ir.InterestRateInterval + 1
 
-	return stochastic.RunMonteCarlo(mcc, func(rng *rand.Rand, _ int) (FindTargetMCResult, error) {
+	return stochastic.RunMonteCarlo(mcc, func(rng *rand.Rand, _ int) (float64, error) {
 		rates := rateGen(rng, periods)
-		quantity, res, err := FindTarget(
+		quantity, _, err := FindTarget(
 			startingCapital,
 			endingCapital,
 			duration,
@@ -155,11 +150,8 @@ func FindTargetMC(
 			tolerance,
 		)
 		if err != nil {
-			return FindTargetMCResult{}, err
+			return 0, err
 		}
-		return FindTargetMCResult{
-			CapitalProjectionResultWithoutMonths: res.CapitalProjectionResultWithoutMonths,
-			Quantity:                             quantity,
-		}, nil
+		return quantity, nil
 	})
 }
