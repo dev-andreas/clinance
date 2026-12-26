@@ -21,13 +21,10 @@ type FloatFunc [T any]func(x float64) (float64, T, error)
 // Requirements:
 //   - f must be continuous on [lo, hi].
 //   - f(lo) and f(hi) must have opposite signs (or one of them is exactly 0).
-//     Works for increasing and decreasing functions alike.
 //
 // The search stops once the bracket is no wider than tolerance (absolute, in x),
 // so the returned x is within tolerance/2 of a root. If maxIterations is
 // reached first, the best estimate is returned together with ErrNotConverged.
-//
-// Cost: at most 2 + ceil(log2((hi-lo)/tolerance)) evaluations of f.
 func Bisect[T any](f FloatFunc[T], lo, hi, tolerance float64, maxIterations int) (float64, T, error) {
 	var zero T
 	if f == nil || math.IsNaN(lo) || math.IsNaN(hi) || math.IsInf(lo, 0) || math.IsInf(hi, 0) {

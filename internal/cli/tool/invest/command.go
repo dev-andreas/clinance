@@ -7,7 +7,6 @@ import (
 	"github.com/dev-andreas/clinance/internal/business"
 	"github.com/dev-andreas/clinance/internal/cli/args"
 	"github.com/dev-andreas/clinance/internal/cli/output"
-	"github.com/dev-andreas/clinance/internal/projection"
 	ucli "github.com/urfave/cli/v3"
 )
 
@@ -31,12 +30,16 @@ func Command() *ucli.Command {
 }
 
 type input struct {
-	startingCapital float64
-	duration        int
-	investment      business.Investment
-	interestRate    business.InterestRate
-	stopCriterion   args.StopCriterion
-	format          output.Format
+	startingCapital    float64
+	duration           int
+	rates              []float64
+	rateInterval       int
+	investment         float64
+	investmentInterval int
+	increase           float64
+	increaseInterval   int
+	stopCriterion      args.StopCriterion
+	format             output.Format
 }
 
 func run(_ context.Context, cmd *ucli.Command) error {
@@ -45,11 +48,11 @@ func run(_ context.Context, cmd *ucli.Command) error {
 		return err
 	}
 
-	result, err := business.ProjectInvestment(
+	result, err := business.ProjectCapital(
 		in.startingCapital,
 		in.duration,
-		in.investment,
-		in.interestRate,
+		investTransaction(in),
+		interestRate(in),
 		stopCriterion(in.stopCriterion),
 	)
 	if err != nil {
@@ -57,6 +60,38 @@ func run(_ context.Context, cmd *ucli.Command) error {
 	}
 
 	return output.Write(cmd.Writer, in.format, result)
+}
+
+func investTransaction(in input) business.TransactionGenerator {
+	if in.increase == 0 {
+		return business.FixedTransaction{
+			Transaction: in.investment,
+			Interval:    in.investmentInterval,
+		}
+	}
+	return business.FixedTransactionWithExponentialGrowth{
+		Transaction:    in.investment,
+		Interval:       in.investmentInterval,
+		Growth:         in.increase,
+		GrowthInterval: in.increaseInterval,
+	}
+}
+
+func interestRate(in input) business.InterestRateGenerator {
+	if len(in.rates) == 1 {
+		return business.FixedInterestRate{Rate: in.rates[0], Interval: in.rateInterval}
+	}
+	return business.InterestRateArray{Rates: in.rates, Interval: in.rateInterval}
+}
+
+func stopCriterion(stop args.StopCriterion) business.Stopper {
+	switch v := stop.(type) {
+	case args.StopNone:
+		return business.NoStop{}
+	case args.StopAtCapital:
+		return business.StopGreaterEquals{EndingCapital: v.Capital}
+	}
+	return business.NoStop{}
 }
 
 func parseInput(cmd *ucli.Command) (input, error) {
@@ -100,22 +135,16 @@ func parseInput(cmd *ucli.Command) (input, error) {
 	}
 
 	return input{
-		startingCapital: startingCapital,
-		duration:        duration,
-		investment: business.Investment{
-			InvestmentWithoutQuantity: business.InvestmentWithoutQuantity{
-				Interval:         investmentInterval,
-				Increase:         increase,
-				IncreaseInterval: increaseInterval,
-			},
-			Quantity: investment,
-		},
-		interestRate: business.InterestRate{
-			Rates:    rates,
-			Interval: rateInterval,
-		},
-		stopCriterion: stopCriterion,
-		format:        format,
+		startingCapital:    startingCapital,
+		duration:           duration,
+		rates:              rates,
+		rateInterval:       rateInterval,
+		investment:         investment,
+		investmentInterval: investmentInterval,
+		increase:           increase,
+		increaseInterval:   increaseInterval,
+		stopCriterion:      stopCriterion,
+		format:             format,
 	}, nil
 }
 
@@ -137,15 +166,4 @@ func parseContribution(s string) (float64, int, error) {
 		return 0, 0, err
 	}
 	return amount, interval, nil
-}
-
-func stopCriterion(stop args.StopCriterion) projection.StopCriterion {
-	switch v := stop.(type) {
-	case args.StopNone:
-		return projection.NoStop()
-	case args.StopAtCapital:
-		return projection.StopGreaterEquals(v.Capital)
-	}
-
-	return projection.NoStop()
 }

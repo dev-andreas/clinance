@@ -10,8 +10,6 @@ import (
 	"github.com/dev-andreas/clinance/internal/cli/args"
 	"github.com/dev-andreas/clinance/internal/cli/tool/invest"
 	"github.com/dev-andreas/clinance/internal/cli/tool/investtarget"
-	"github.com/dev-andreas/clinance/internal/cli/tool/withdraw"
-	"github.com/dev-andreas/clinance/internal/cli/tool/withdrawtarget"
 	ucli "github.com/urfave/cli/v3"
 )
 
@@ -23,9 +21,7 @@ type tool struct {
 
 var tools = []tool{
 	{name: "invest", help: invest.HelpText, command: invest.Command},
-	{name: "withdraw", help: withdraw.HelpText, command: withdraw.Command},
 	{name: "invest-target", help: investtarget.HelpText, command: investtarget.Command},
-	{name: "withdraw-target", help: withdrawtarget.HelpText, command: withdrawtarget.Command},
 }
 
 // Run builds and executes the CLI and returns the process exit code.

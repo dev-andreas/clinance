@@ -25,6 +25,41 @@ func assertProjectionSummary(t *testing.T, result CapitalProjectionResult, expec
 	assertAlmostEqual(t, result.Capital, expectedCapital[wantDuration])
 }
 
+func testFixedInterestRate(rate float64, interval int) InterestRate {
+	return func(month int, _ []CapitalProjectionMonth) float64 {
+		if (month+1)%interval == 0 {
+			return rate
+		}
+		return 0
+	}
+}
+
+func testInterestRateArray(rates []float64, interval int) InterestRate {
+	return func(month int, _ []CapitalProjectionMonth) float64 {
+		if (month+1)%interval == 0 {
+			index := month / interval
+			if index >= len(rates) {
+				index = len(rates) - 1
+			}
+			return rates[index]
+		}
+		return 0
+	}
+}
+
+func testFixedTransaction(transaction float64, interval int) Transaction {
+	return func(month int, _ []CapitalProjectionMonth) float64 {
+		if (month+1)%interval == 0 {
+			return transaction
+		}
+		return 0
+	}
+}
+
+func testNoStop() StopCriterion {
+	return func(_ []CapitalProjectionMonth) bool { return false }
+}
+
 func TestSimulate(t *testing.T) {
 	tests := []struct {
 		name                 string
@@ -40,17 +75,17 @@ func TestSimulate(t *testing.T) {
 			name:                 "monthly interest",
 			startingCapital:      1000,
 			duration:             1,
-			interestRate:         FixedInterestRate(0.12, 1),
-			savingsRate:          FixedTransaction(0, 1),
+			interestRate:         testFixedInterestRate(0.12, 1),
+			savingsRate:          testFixedTransaction(0, 1),
 			expectedCapital:      []float64{1000, 1000 * (1 + annualToInterval(0.12, 1))},
 			expectedTransactions: []float64{0, 0},
 		},
 		{
-			name:                 "quarterly interest paid only at interval end",
-			startingCapital:      10000,
-			duration:             3,
-			interestRate:         FixedInterestRate(0.12, 3),
-			savingsRate:          FixedTransaction(0, 1),
+			name:            "quarterly interest paid only at interval end",
+			startingCapital: 10000,
+			duration:        3,
+			interestRate:    testFixedInterestRate(0.12, 3),
+			savingsRate:     testFixedTransaction(0, 1),
 			expectedCapital: []float64{
 				10000,
 				10000,
@@ -60,11 +95,11 @@ func TestSimulate(t *testing.T) {
 			expectedTransactions: []float64{0, 0, 0, 0},
 		},
 		{
-			name:                 "deposits do not earn interest during interval",
-			startingCapital:      10000,
-			duration:             3,
-			interestRate:         FixedInterestRate(0.12, 3),
-			savingsRate:          FixedTransaction(1000, 1),
+			name:            "deposits do not earn interest during interval",
+			startingCapital: 10000,
+			duration:        3,
+			interestRate:    testFixedInterestRate(0.12, 3),
+			savingsRate:     testFixedTransaction(1000, 1),
 			expectedCapital: []float64{
 				10000,
 				11000,
@@ -74,11 +109,11 @@ func TestSimulate(t *testing.T) {
 			expectedTransactions: []float64{0, 1000, 1000, 1000},
 		},
 		{
-			name:                 "withdrawals do not reduce interest base during interval",
-			startingCapital:      10000,
-			duration:             3,
-			interestRate:         FixedInterestRate(0.12, 3),
-			savingsRate:          FixedTransaction(-1000, 1),
+			name:            "withdrawals do not reduce interest base during interval",
+			startingCapital: 10000,
+			duration:        3,
+			interestRate:    testFixedInterestRate(0.12, 3),
+			savingsRate:     testFixedTransaction(-1000, 1),
 			expectedCapital: []float64{
 				10000,
 				9000,
@@ -88,11 +123,11 @@ func TestSimulate(t *testing.T) {
 			expectedTransactions: []float64{0, -1000, -1000, -1000},
 		},
 		{
-			name:                 "multiple interest intervals",
-			startingCapital:      10000,
-			duration:             6,
-			interestRate:         FixedInterestRate(0.12, 3),
-			savingsRate:          FixedTransaction(0, 1),
+			name:            "multiple interest intervals",
+			startingCapital: 10000,
+			duration:        6,
+			interestRate:    testFixedInterestRate(0.12, 3),
+			savingsRate:     testFixedTransaction(0, 1),
 			expectedCapital: []float64{
 				10000,
 				10000,
@@ -108,8 +143,8 @@ func TestSimulate(t *testing.T) {
 			name:            "interest rate varies between intervals",
 			startingCapital: 10000,
 			duration:        6,
-			interestRate:    InterestRateArray([]float64{0.12, 0.06}, 3),
-			savingsRate:     FixedTransaction(0, 1),
+			interestRate:    testInterestRateArray([]float64{0.12, 0.06}, 3),
+			savingsRate:     testFixedTransaction(0, 1),
 			expectedCapital: []float64{
 				10000,
 				10000,
@@ -125,7 +160,7 @@ func TestSimulate(t *testing.T) {
 			name:            "mixed deposits and withdrawals",
 			startingCapital: 10000,
 			duration:        3,
-			interestRate:    FixedInterestRate(0.12, 3),
+			interestRate:    testFixedInterestRate(0.12, 3),
 			savingsRate: func(month int, _ []CapitalProjectionMonth) float64 {
 				switch month {
 				case 0:
@@ -145,11 +180,11 @@ func TestSimulate(t *testing.T) {
 			expectedTransactions: []float64{0, 1000, -500, 200},
 		},
 		{
-			name:                 "zero interest rate",
-			startingCapital:      10000,
-			duration:             3,
-			interestRate:         FixedInterestRate(0, 3),
-			savingsRate:          FixedTransaction(100, 1),
+			name:            "zero interest rate",
+			startingCapital: 10000,
+			duration:        3,
+			interestRate:    testFixedInterestRate(0, 3),
+			savingsRate:     testFixedTransaction(100, 1),
 			expectedCapital: []float64{
 				10000,
 				10100,
@@ -235,8 +270,8 @@ func TestSimulateStopsWhenCriterionIsMet(t *testing.T) {
 	result, err := ProjectCapital(
 		1000,
 		5,
-		FixedTransaction(100, 1),
-		FixedInterestRate(0, 1),
+		testFixedTransaction(100, 1),
+		testFixedInterestRate(0, 1),
 		func(months []CapitalProjectionMonth) bool { return months[len(months)-1].Capital >= 1300 },
 	)
 	if err != nil {
@@ -256,9 +291,9 @@ func TestProjectCapitalPopulatesResultWithoutMonths(t *testing.T) {
 	result, err := ProjectCapital(
 		1000,
 		5,
-		FixedTransaction(100, 1),
-		FixedInterestRate(0, 1),
-		NoStop(),
+		testFixedTransaction(100, 1),
+		testFixedInterestRate(0, 1),
+		testNoStop(),
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

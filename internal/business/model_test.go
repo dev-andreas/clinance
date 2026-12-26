@@ -1,15 +1,29 @@
-package projection
+package business
 
-import "testing"
+import (
+	"math"
+	"testing"
+
+	"github.com/dev-andreas/clinance/internal/projection"
+)
+
+func assertAlmostEqual(t *testing.T, got, want float64) {
+	t.Helper()
+
+	const tolerance = 0.0001
+
+	if math.Abs(got-want) > tolerance {
+		t.Errorf("got %.6f, want %.6f", got, want)
+	}
+}
 
 func TestFixedInterestRateReturnsRateForEveryMonth(t *testing.T) {
 	const rate = 0.0375
 
-	interestRate := FixedInterestRate(rate, 1)
-	sr := &CapitalProjectionResult{}
+	interestRate := FixedInterestRate{Rate: rate, Interval: 1}
 
 	for _, month := range []int{0, 1, 11, 12, 120} {
-		if got := interestRate(month, sr.Months); got != rate {
+		if got := interestRate.AnnualRate(month, nil); got != rate {
 			t.Errorf("month %d: got %v, want %v", month, got, rate)
 		}
 	}
@@ -18,17 +32,16 @@ func TestFixedInterestRateReturnsRateForEveryMonth(t *testing.T) {
 func TestFixedInterestRateReturnsRateForEveryThreeMonths(t *testing.T) {
 	const rate = 0.0375
 
-	interestRate := FixedInterestRate(rate, 3)
-	sr := &CapitalProjectionResult{}
+	interestRate := FixedInterestRate{Rate: rate, Interval: 3}
 
 	for _, month := range []int{0, 1, 3, 4, 6, 7} {
-		if got := interestRate(month, sr.Months); got != 0 {
+		if got := interestRate.AnnualRate(month, nil); got != 0 {
 			t.Errorf("month %d: got %v, want %v", month, got, rate)
 		}
 	}
 
 	for _, month := range []int{2, 5, 8} {
-		if got := interestRate(month, sr.Months); got != rate {
+		if got := interestRate.AnnualRate(month, nil); got != rate {
 			t.Errorf("month %d: got %v, want %v", month, got, rate)
 		}
 	}
@@ -38,9 +51,9 @@ func TestFixedInterestRateWithSimulation(t *testing.T) {
 	result, err := ProjectCapital(
 		1000,
 		12,
-		FixedTransaction(0, 1),
-		FixedInterestRate(0.06, 12),
-		NoStop(),
+		FixedTransaction{Transaction: 0, Interval: 1},
+		FixedInterestRate{Rate: 0.06, Interval: 12},
+		NoStop{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -61,9 +74,9 @@ func TestFixedInterestRateWithSimulationTwoYears(t *testing.T) {
 	result, err := ProjectCapital(
 		1000,
 		24,
-		FixedTransaction(0, 1),
-		FixedInterestRate(0.06, 12),
-		NoStop(),
+		FixedTransaction{Transaction: 0, Interval: 1},
+		FixedInterestRate{Rate: 0.06, Interval: 12},
+		NoStop{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -81,20 +94,20 @@ func TestFixedInterestRateWithSimulationTwoYears(t *testing.T) {
 }
 
 func TestNoStop(t *testing.T) {
-	stop := NoStop()
+	stop := NoStop{}
 
 	tests := []struct {
-		name string
-		sr   CapitalProjectionResult
+		name     string
+		capitals []float64
 	}{
 		{name: "empty result"},
-		{name: "zero capital", sr: CapitalProjectionResult{Months: []CapitalProjectionMonth{{Capital: 0}}}},
-		{name: "large capital", sr: CapitalProjectionResult{Months: []CapitalProjectionMonth{{Capital: 1e12}}}},
+		{name: "zero capital", capitals: []float64{0}},
+		{name: "large capital", capitals: []float64{1e12}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if stop(tt.sr.Months) {
+			if stop.ShouldStop(capitalHistoryWithCapitals(tt.capitals...)) {
 				t.Error("expected the simulation not to stop")
 			}
 		})
@@ -130,11 +143,9 @@ func TestStopGreaterEquals(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			sr := &CapitalProjectionResult{
-				Months: []CapitalProjectionMonth{{Capital: tt.capital}},
-			}
+			history := capitalHistoryWithCapitals(tt.capital)
 
-			if got := StopGreaterEquals(tt.endingCapital)(sr.Months); got != tt.want {
+			if got := (StopGreaterEquals{EndingCapital: tt.endingCapital}).ShouldStop(history); got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
@@ -142,14 +153,7 @@ func TestStopGreaterEquals(t *testing.T) {
 }
 
 func TestStopGreaterEqualsUsesMostRecentMonth(t *testing.T) {
-	sr := &CapitalProjectionResult{
-		Months: []CapitalProjectionMonth{
-			{Capital: 2000},
-			{Capital: 900},
-		},
-	}
-
-	if StopGreaterEquals(1000)(sr.Months) {
+	if (StopGreaterEquals{EndingCapital: 1000}).ShouldStop(capitalHistoryWithCapitals(2000, 900)) {
 		t.Error("expected the criterion to use the last month")
 	}
 }
@@ -158,9 +162,9 @@ func TestStopGreaterEqualsStopsSimulation(t *testing.T) {
 	result, err := ProjectCapital(
 		1000,
 		12,
-		FixedTransaction(100, 1),
-		FixedInterestRate(0, 1),
-		StopGreaterEquals(1300),
+		FixedTransaction{Transaction: 100, Interval: 1},
+		FixedInterestRate{Rate: 0, Interval: 1},
+		StopGreaterEquals{EndingCapital: 1300},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -208,11 +212,9 @@ func TestStopLessEquals(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			sr := &CapitalProjectionResult{
-				Months: []CapitalProjectionMonth{{Capital: tt.capital}},
-			}
+			history := capitalHistoryWithCapitals(tt.capital)
 
-			if got := StopLessEquals(tt.endingCapital)(sr.Months); got != tt.want {
+			if got := (StopLessEquals{EndingCapital: tt.endingCapital}).ShouldStop(history); got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
@@ -220,14 +222,7 @@ func TestStopLessEquals(t *testing.T) {
 }
 
 func TestStopLessEqualsUsesMostRecentMonth(t *testing.T) {
-	sr := &CapitalProjectionResult{
-		Months: []CapitalProjectionMonth{
-			{Capital: 800},
-			{Capital: 1100},
-		},
-	}
-
-	if StopLessEquals(1000)(sr.Months) {
+	if (StopLessEquals{EndingCapital: 1000}).ShouldStop(capitalHistoryWithCapitals(800, 1100)) {
 		t.Error("expected the criterion to use the last month")
 	}
 }
@@ -236,9 +231,9 @@ func TestStopLessEqualsStopsSimulation(t *testing.T) {
 	result, err := ProjectCapital(
 		1000,
 		12,
-		FixedTransaction(-100, 1),
-		FixedInterestRate(0, 1),
-		StopLessEquals(700),
+		FixedTransaction{Transaction: -100, Interval: 1},
+		FixedInterestRate{Rate: 0, Interval: 1},
+		StopLessEquals{EndingCapital: 700},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -257,24 +252,24 @@ func TestStopLessEqualsStopsSimulation(t *testing.T) {
 	assertAlmostEqual(t, result.Capital, 700)
 }
 
-func simulationResultWithCapitals(capitals ...float64) *CapitalProjectionResult {
-	months := make([]CapitalProjectionMonth, len(capitals))
+func capitalHistoryWithCapitals(capitals ...float64) capitalHistory {
+	months := make(capitalHistory, len(capitals))
 	for i, capital := range capitals {
-		months[i] = CapitalProjectionMonth{Capital: capital}
+		months[i] = projection.CapitalProjectionMonth{Capital: capital}
 	}
-	return &CapitalProjectionResult{Months: months}
+	return months
 }
 
 func assertTransactionAmounts(
 	t *testing.T,
-	transaction Transaction,
-	sr *CapitalProjectionResult,
+	transaction TransactionGenerator,
+	history CapitalProjectionReader,
 	want []float64,
 ) {
 	t.Helper()
 
 	for month, expected := range want {
-		assertAlmostEqual(t, transaction(month, sr.Months), expected)
+		assertAlmostEqual(t, transaction.Amount(month, history), expected)
 	}
 }
 
@@ -282,7 +277,7 @@ func assertSimulation(
 	t *testing.T,
 	startingCapital float64,
 	duration int,
-	transaction Transaction,
+	transaction TransactionGenerator,
 	wantCapital []float64,
 	wantTransactions []float64,
 ) {
@@ -292,8 +287,8 @@ func assertSimulation(
 		startingCapital,
 		duration,
 		transaction,
-		FixedInterestRate(0, 1),
-		NoStop(),
+		FixedInterestRate{Rate: 0, Interval: 1},
+		NoStop{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -364,8 +359,8 @@ func TestFixedTransaction(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			transaction := FixedTransaction(tt.transaction, tt.transactionInterval)
-			assertTransactionAmounts(t, transaction, &CapitalProjectionResult{}, tt.want)
+			transaction := FixedTransaction{Transaction: tt.transaction, Interval: tt.transactionInterval}
+			assertTransactionAmounts(t, transaction, nil, tt.want)
 		})
 	}
 }
@@ -414,7 +409,7 @@ func TestFixedTransactionDepositsAndWithdrawalsInSimulation(t *testing.T) {
 				t,
 				1000,
 				len(tt.wantCapital)-1,
-				FixedTransaction(tt.transaction, tt.transactionInterval),
+				FixedTransaction{Transaction: tt.transaction, Interval: tt.transactionInterval},
 				tt.wantCapital,
 				tt.wantTransactions,
 			)
@@ -459,19 +454,14 @@ func TestFixedTransactionWithExponentialGrowth(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			transaction := FixedTransactionWithExponentialGrowth(
-				tt.initialTransaction,
-				tt.transactionInterval,
-				tt.transactionGrowth,
-				tt.transactionGrowthInterval,
-			)
-			assertTransactionAmounts(t, transaction, &CapitalProjectionResult{}, tt.want)
+			transaction := FixedTransactionWithExponentialGrowth{Transaction: tt.initialTransaction, Interval: tt.transactionInterval, Growth: tt.transactionGrowth, GrowthInterval: tt.transactionGrowthInterval}
+			assertTransactionAmounts(t, transaction, nil, tt.want)
 		})
 	}
 }
 
 func TestVariableTransaction(t *testing.T) {
-	sr := simulationResultWithCapitals(1000, 1100, 1200, 1300, 1400, 1500)
+	history := capitalHistoryWithCapitals(1000, 1100, 1200, 1300, 1400, 1500)
 
 	tests := []struct {
 		name                string
@@ -505,12 +495,8 @@ func TestVariableTransaction(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			transaction := VariableTransaction(
-				tt.transactionFraction,
-				tt.transactionInterval,
-				tt.referenceInterval,
-			)
-			assertTransactionAmounts(t, transaction, sr, tt.want)
+			transaction := VariableTransaction{Fraction: tt.transactionFraction, Interval: tt.transactionInterval, ReferenceInterval: tt.referenceInterval}
+			assertTransactionAmounts(t, transaction, history, tt.want)
 		})
 	}
 }
@@ -542,7 +528,7 @@ func TestVariableTransactionDepositsAndWithdrawalsInSimulation(t *testing.T) {
 				t,
 				1000,
 				len(tt.wantCapital)-1,
-				VariableTransaction(tt.transactionFraction, 1, 1),
+				VariableTransaction{Fraction: tt.transactionFraction, Interval: 1, ReferenceInterval: 1},
 				tt.wantCapital,
 				tt.wantTransactions,
 			)
@@ -551,7 +537,7 @@ func TestVariableTransactionDepositsAndWithdrawalsInSimulation(t *testing.T) {
 }
 
 func TestVariableTransactionWithExponentialGrowth(t *testing.T) {
-	sr := simulationResultWithCapitals(1000, 1100, 1200, 1300, 1400, 1500)
+	history := capitalHistoryWithCapitals(1000, 1100, 1200, 1300, 1400, 1500)
 
 	tests := []struct {
 		name                      string
@@ -593,14 +579,8 @@ func TestVariableTransactionWithExponentialGrowth(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			transaction := VariableTransactionWithExponentialGrowth(
-				tt.transactionFraction,
-				tt.transactionInterval,
-				tt.referenceInterval,
-				tt.transactionGrowth,
-				tt.transactionGrowthInterval,
-			)
-			assertTransactionAmounts(t, transaction, sr, tt.want)
+			transaction := VariableTransactionWithExponentialGrowth{Fraction: tt.transactionFraction, Interval: tt.transactionInterval, ReferenceInterval: tt.referenceInterval, Growth: tt.transactionGrowth, GrowthInterval: tt.transactionGrowthInterval}
+			assertTransactionAmounts(t, transaction, history, tt.want)
 		})
 	}
 }

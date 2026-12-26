@@ -36,8 +36,9 @@ type input struct {
 	endingCapital   float64
 	duration        int
 	maxIterations   int
-	investment      business.InvestmentWithoutQuantity
-	interestRate    business.InterestRate
+	rates           []float64
+	rateInterval    int
+	investment      business.TransactionScheduler
 	format          output.Format
 }
 
@@ -47,12 +48,12 @@ func run(_ context.Context, cmd *ucli.Command) error {
 		return err
 	}
 
-	investment, result, err := business.FindInvestmentTarget(
+	investment, result, err := business.FindTarget(
 		in.startingCapital,
 		in.endingCapital,
 		in.duration,
 		in.investment,
-		in.interestRate,
+		interestRate(in),
 		in.maxIterations,
 		1e-6,
 	)
@@ -65,6 +66,13 @@ func run(_ context.Context, cmd *ucli.Command) error {
 	}
 
 	return output.Write(cmd.Writer, in.format, result)
+}
+
+func interestRate(in input) business.InterestRateGenerator {
+	if len(in.rates) == 1 {
+		return business.FixedInterestRate{Rate: in.rates[0], Interval: in.rateInterval}
+	}
+	return business.InterestRateArray{Rates: in.rates, Interval: in.rateInterval}
 }
 
 func parseInput(cmd *ucli.Command) (input, error) {
@@ -103,6 +111,17 @@ func parseInput(cmd *ucli.Command) (input, error) {
 		return input{}, args.FlagError(cmd, "investment-increase", err)
 	}
 
+	var investment business.TransactionScheduler = business.FixedTransactionSchedule{
+		Interval: investmentInterval,
+	}
+	if increase != 0 {
+		investment = business.ExponentialTransactionSchedule{
+			Interval:       investmentInterval,
+			Growth:         increase,
+			GrowthInterval: increaseInterval,
+		}
+	}
+
 	format, err := output.ParseFormat(cmd.String("format"))
 	if err != nil {
 		return input{}, args.FlagError(cmd, "format", err)
@@ -113,15 +132,9 @@ func parseInput(cmd *ucli.Command) (input, error) {
 		endingCapital:   endingCapital,
 		duration:        duration,
 		maxIterations:   maxIterations,
-		investment: business.InvestmentWithoutQuantity{
-			Interval:         investmentInterval,
-			Increase:         increase,
-			IncreaseInterval: increaseInterval,
-		},
-		interestRate: business.InterestRate{
-			Rates:    rates,
-			Interval: rateInterval,
-		},
-		format: format,
+		rates:           rates,
+		rateInterval:    rateInterval,
+		investment:      investment,
+		format:          format,
 	}, nil
 }

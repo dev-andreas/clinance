@@ -21,6 +21,10 @@ type CapitalProjectionResult struct {
 	Months []CapitalProjectionMonth
 }
 
+type InterestRate = func(int, []CapitalProjectionMonth) float64
+type Transaction = func(int, []CapitalProjectionMonth) float64
+type StopCriterion = func([]CapitalProjectionMonth) bool
+
 // Simulate calculates the development of capital over time.
 //
 // Assumptions:
