@@ -1,0 +1,95 @@
+package projection
+
+import (
+	"errors"
+	"math"
+)
+
+// CapitalProjectionMonth is the simulated end state of a month
+type CapitalProjectionMonth struct {
+	Capital       float64
+	Transaction   float64
+}
+
+type InterestRate = func(int, []CapitalProjectionMonth) float64
+type Transaction = func(int, []CapitalProjectionMonth) float64
+type StopCriterion = func([]CapitalProjectionMonth) bool
+
+// Simulate calculates the development of capital over time.
+//
+// Assumptions:
+//   - interestRate returns the effective annual interest rate when interest is
+//     paid for the given month, and 0 for months without an interest payment.
+//   - transactions returns the transaction amount for the given month.
+//   - Transactions are applied at the end of each month.
+//   - Interest is calculated and paid whenever interestRate returns a non-zero rate.
+//   - Interest is calculated exclusively on the capital at the beginning
+//     of the interest interval. Transactions during the interval do not
+//     affect the interest calculation.
+//   - Interest is converted from an effective annual rate to an effective
+//     rate for the corresponding interval.
+//   - Interest earned is included in the starting capital of the next interval.
+// Positive transactions represent deposits.
+// Negative transactions represent withdrawals.
+
+func ProjectCapital(
+	startingCapital float64,
+	duration int,
+	transaction Transaction, // transaction per month
+	interestRate InterestRate, // annual effective interest rate
+	stopCriterion StopCriterion, // criterion to stop at the end of the month
+) ([]CapitalProjectionMonth, error) {
+
+	if duration <= 0 {
+		return nil, errors.New("invalid duration: must be greater than 0")
+	}
+
+	simulationResult := []CapitalProjectionMonth{
+		{startingCapital, 0},
+	};
+
+	lastInterestMonth := -1
+
+	for month := range duration {
+		t := transaction(month, simulationResult)
+
+		monthStart := simulationResult[month]
+
+		// Apply monthly transactions.
+		capital := monthStart.Capital + t
+
+		annualRate := interestRate(month, simulationResult)
+
+		if annualRate != 0 {
+			// Convert annual effective interest rate to the
+			// corresponding effective rate for the interval.
+			intervalRate := annualToInterval(annualRate, month-lastInterestMonth)
+
+			// Interest applies only to capital present at the
+			// beginning of the interval.
+			capital += simulationResult[lastInterestMonth+1].Capital * intervalRate
+
+			lastInterestMonth = month
+		}
+
+		monthEnd := CapitalProjectionMonth{
+			Capital:     capital,
+			Transaction: t,
+		}
+
+		simulationResult = append(
+			simulationResult,
+			monthEnd,
+		)
+
+		if stopCriterion(simulationResult) {
+			break
+		}
+	}
+
+	return simulationResult, nil
+}
+
+func annualToInterval(annualRate float64, interval int) float64 {
+	return math.Pow(1+annualRate, float64(interval)/12) - 1
+}
