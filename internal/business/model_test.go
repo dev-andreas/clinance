@@ -2,6 +2,7 @@ package business
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/dev-andreas/clinance/internal/projection"
@@ -21,6 +22,9 @@ func TestFixedInterestRateReturnsRateForEveryMonth(t *testing.T) {
 	const rate = 0.0375
 
 	interestRate := FixedInterestRate{Rate: rate, Interval: 1}
+	if err := interestRate.Validate(); err != nil {
+		t.Fatalf("invalid test interest rate: %v", err)
+	}
 
 	for _, month := range []int{0, 1, 11, 12, 120} {
 		if got := interestRate.AnnualRate(month, nil); got != rate {
@@ -33,6 +37,9 @@ func TestFixedInterestRateReturnsRateForEveryThreeMonths(t *testing.T) {
 	const rate = 0.0375
 
 	interestRate := FixedInterestRate{Rate: rate, Interval: 3}
+	if err := interestRate.Validate(); err != nil {
+		t.Fatalf("invalid test interest rate: %v", err)
+	}
 
 	for _, month := range []int{0, 1, 3, 4, 6, 7} {
 		if got := interestRate.AnnualRate(month, nil); got != 0 {
@@ -44,6 +51,67 @@ func TestFixedInterestRateReturnsRateForEveryThreeMonths(t *testing.T) {
 		if got := interestRate.AnnualRate(month, nil); got != rate {
 			t.Errorf("month %d: got %v, want %v", month, got, rate)
 		}
+	}
+}
+
+func TestProjectCapitalRejectsInvalidGenerators(t *testing.T) {
+	tests := []struct {
+		name          string
+		transaction   TransactionGenerator
+		interestRate  InterestRateGenerator
+		wantErrorText string
+	}{
+		{
+			name:          "zero transaction interval",
+			transaction:   ExponentialTransaction{Transaction: 100},
+			interestRate:  FixedInterestRate{Rate: 0, Interval: 1},
+			wantErrorText: "transaction interval",
+		},
+		{
+			name:          "zero growth interval with growth",
+			transaction:   ExponentialTransaction{Transaction: 100, Interval: 1, Growth: 0.1},
+			interestRate:  FixedInterestRate{Rate: 0, Interval: 1},
+			wantErrorText: "transaction growth interval",
+		},
+		{
+			name:          "zero reference interval",
+			transaction:   VariableTransaction{Fraction: 0.1, Interval: 1},
+			interestRate:  FixedInterestRate{Rate: 0, Interval: 1},
+			wantErrorText: "transaction reference interval",
+		},
+		{
+			name:          "zero growth interval with variable growth",
+			transaction:   VariableTransactionWithExponentialGrowth{Fraction: 0.1, Interval: 1, ReferenceInterval: 1, Growth: 0.1},
+			interestRate:  FixedInterestRate{Rate: 0, Interval: 1},
+			wantErrorText: "transaction growth interval",
+		},
+		{
+			name:          "zero interest interval",
+			transaction:   ExponentialTransaction{Interval: 1},
+			interestRate:  FixedInterestRate{Rate: 0.1},
+			wantErrorText: "interest rate interval",
+		},
+		{
+			name:          "empty interest rate array",
+			transaction:   ExponentialTransaction{Interval: 1},
+			interestRate:  InterestRateArray{Interval: 1},
+			wantErrorText: "must contain at least one rate",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := ProjectCapital(1000, 12, tt.transaction, tt.interestRate, NoStop{})
+			if err == nil {
+				t.Fatal("expected invalid generator configuration to fail")
+			}
+			if result != nil {
+				t.Fatal("expected no result for invalid generator configuration")
+			}
+			if !strings.Contains(err.Error(), tt.wantErrorText) {
+				t.Errorf("error = %q, want it to contain %q", err, tt.wantErrorText)
+			}
+		})
 	}
 }
 
@@ -249,6 +317,10 @@ func assertTransactionAmounts(
 	want []float64,
 ) {
 	t.Helper()
+
+	if err := transaction.Validate(); err != nil {
+		t.Fatalf("invalid test transaction: %v", err)
+	}
 
 	for month, expected := range want {
 		assertAlmostEqual(t, transaction.Amount(month, history), expected)

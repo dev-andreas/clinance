@@ -2,6 +2,7 @@ package business
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"math/rand/v2"
 
@@ -27,6 +28,13 @@ func ProjectCapital(
 	interestRate InterestRateGenerator,
 	stopCriterion Stopper,
 ) (CapitalHistoryReader, error) {
+	if err := transaction.Validate(); err != nil {
+		return nil, fmt.Errorf("invalid transaction generator: %w", err)
+	}
+	if err := interestRate.Validate(); err != nil {
+		return nil, fmt.Errorf("invalid interest rate generator: %w", err)
+	}
+
 	res, err := projection.ProjectCapital(
 		startingCapital,
 		duration,
@@ -41,7 +49,10 @@ func ProjectCapital(
 		},
 	)
 
-	return capitalHistory(res), err
+	if err != nil {
+		return nil, err
+	}
+	return capitalHistory(res), nil
 }
 
 // FindTarget finds a transaction amount that, combined with startingCapital,

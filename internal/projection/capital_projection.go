@@ -20,11 +20,11 @@ type StopCriterion = func([]CapitalProjectionMonth) bool
 // Assumptions:
 //   - interestRate returns the effective annual interest rate when interest is
 //     paid for the given month, and 0 for months without an interest payment.
-//   - transactions returns the deposit / withdrawal amount for the given month.
-//   - Deposit and withdrawals are applied at the end of each month.
+//   - transactions returns the transaction amount for the given month.
+//   - Transactions are applied at the end of each month.
 //   - Interest is calculated and paid whenever interestRate returns a non-zero rate.
 //   - Interest is calculated exclusively on the capital at the beginning
-//     of the interest interval. Deposits and withdrawals during the interval do not
+//     of the interest interval. Transactions during the interval do not
 //     affect the interest calculation.
 //   - Interest is converted from an effective annual rate to an effective
 //     rate for the corresponding interval.
@@ -35,7 +35,7 @@ type StopCriterion = func([]CapitalProjectionMonth) bool
 func ProjectCapital(
 	startingCapital float64,
 	duration int,
-	transaction Transaction, // deposit / withdrawal per month
+	transaction Transaction, // transaction per month
 	interestRate InterestRate, // annual effective interest rate
 	stopCriterion StopCriterion, // criterion to stop at the end of the month
 ) ([]CapitalProjectionMonth, error) {
@@ -55,7 +55,7 @@ func ProjectCapital(
 
 		monthStart := simulationResult[month]
 
-		// Apply monthly savings/withdrawals.
+		// Apply monthly transactions.
 		capital := monthStart.Capital + t
 
 		annualRate := interestRate(month, simulationResult)

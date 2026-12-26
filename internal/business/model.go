@@ -1,6 +1,9 @@
 package business
 
-import "math"
+import (
+	"errors"
+	"math"
+)
 
 // CapitalHistoryReader provides read-only access to the capital at the end of each
 // simulated month (index 0 holds the starting capital).
@@ -11,14 +14,18 @@ type CapitalHistoryReader interface {
 }
 
 // TransactionGenerator returns the transaction for a
-// given month, based on the capital history so far.
+// given month, based on the capital history so far. Validate must succeed
+// before Amount is called.
 type TransactionGenerator interface {
+	Validate() error
 	Amount(month int, history CapitalHistoryReader) float64
 }
 
 // InterestRateGenerator returns the annual effective interest rate for a given month,
-// or 0 for months without an interest payment.
+// or 0 for months without an interest payment. Validate must succeed before
+// AnnualRate is called. 
 type InterestRateGenerator interface {
+	Validate() error
 	AnnualRate(month int, history CapitalHistoryReader) float64
 }
 
@@ -49,8 +56,15 @@ type FixedInterestRate struct {
 	Interval int
 }
 
+func (r FixedInterestRate) Validate() error {
+	if r.Interval <= 0 {
+		return errors.New("interest rate interval must be greater than zero")
+	}
+	return nil
+}
+
 func (r FixedInterestRate) AnnualRate(month int, _ CapitalHistoryReader) float64 {
-	if r.Interval > 0 && (month+1)%r.Interval == 0 {
+	if (month+1)%r.Interval == 0 {
 		return r.Rate
 	}
 	return 0
@@ -63,10 +77,17 @@ type InterestRateArray struct {
 	Interval int
 }
 
-func (r InterestRateArray) AnnualRate(month int, _ CapitalHistoryReader) float64 {
-	if r.Interval <= 0 || len(r.Rates) == 0 {
-		return 0
+func (r InterestRateArray) Validate() error {
+	if r.Interval <= 0 {
+		return errors.New("interest rate interval must be greater than zero")
 	}
+	if len(r.Rates) == 0 {
+		return errors.New("interest rate array must contain at least one rate")
+	}
+	return nil
+}
+
+func (r InterestRateArray) AnnualRate(month int, _ CapitalHistoryReader) float64 {
 	if (month+1)%r.Interval == 0 {
 		index := month / r.Interval
 		if index >= len(r.Rates) {
@@ -104,23 +125,28 @@ type ExponentialTransaction struct {
 	GrowthInterval int
 }
 
-func (t ExponentialTransaction) Amount(month int, _ CapitalHistoryReader) float64 {
+func (t ExponentialTransaction) Validate() error {
+	if t.Interval <= 0 {
+		return errors.New("transaction interval must be greater than zero")
+	}
+	if t.Growth != 0 && t.GrowthInterval <= 0 {
+		return errors.New("transaction growth interval must be greater than zero when growth is enabled")
+	}
+	return nil
+}
 
-	if t.Interval <= 0 || (month+1)%t.Interval != 0 {
+func (t ExponentialTransaction) Amount(month int, _ CapitalHistoryReader) float64 {
+	if (month+1)%t.Interval != 0 {
 		return 0
 	}
 	if t.Growth == 0 {
 		return t.Transaction
 	}
-	if t.GrowthInterval <= 0 {
-		return 0
-	}
-
 	period := month / t.GrowthInterval
 	return t.Transaction * math.Pow(1+t.Growth, float64(period))
 }
 
-// VariableTransaction applies a variable deposit/withdrawal per Interval
+// VariableTransaction applies a variable transaction per Interval
 // relative to the capital at the start of each ReferenceInterval.
 type VariableTransaction struct {
 	Fraction          float64
@@ -128,8 +154,18 @@ type VariableTransaction struct {
 	ReferenceInterval int
 }
 
+func (t VariableTransaction) Validate() error {
+	if t.Interval <= 0 {
+		return errors.New("transaction interval must be greater than zero")
+	}
+	if t.ReferenceInterval <= 0 {
+		return errors.New("transaction reference interval must be greater than zero")
+	}
+	return nil
+}
+
 func (t VariableTransaction) Amount(month int, history CapitalHistoryReader) float64 {
-	if t.Interval != 0 && (month+1)%t.Interval != 0 {
+	if (month+1)%t.Interval != 0 {
 		return 0
 	}
 
@@ -137,7 +173,7 @@ func (t VariableTransaction) Amount(month int, history CapitalHistoryReader) flo
 	return history.Capital(referenceMonth) * t.Fraction
 }
 
-// VariableTransactionWithExponentialGrowth applies a deposit/withdrawal per
+// VariableTransactionWithExponentialGrowth applies a transaction per
 // Interval relative to the starting capital of each ReferenceInterval, growing/
 // decaying with Growth for each GrowthInterval.
 type VariableTransactionWithExponentialGrowth struct {
@@ -148,13 +184,29 @@ type VariableTransactionWithExponentialGrowth struct {
 	GrowthInterval    int
 }
 
+func (t VariableTransactionWithExponentialGrowth) Validate() error {
+	if t.Interval <= 0 {
+		return errors.New("transaction interval must be greater than zero")
+	}
+	if t.ReferenceInterval <= 0 {
+		return errors.New("transaction reference interval must be greater than zero")
+	}
+	if t.Growth != 0 && t.GrowthInterval <= 0 {
+		return errors.New("transaction growth interval must be greater than zero when growth is enabled")
+	}
+	return nil
+}
+
 func (t VariableTransactionWithExponentialGrowth) Amount(month int, history CapitalHistoryReader) float64 {
 	if (month+1)%t.Interval != 0 {
 		return 0
 	}
 
-	period := month / t.GrowthInterval
-	transactionFactor := math.Pow(1+t.Growth, float64(period))
+	transactionFactor := 1.0
+	if t.Growth != 0 {
+		period := month / t.GrowthInterval
+		transactionFactor = math.Pow(1+t.Growth, float64(period))
+	}
 
 	referenceMonth := (month / t.ReferenceInterval) * t.ReferenceInterval
 	return history.Capital(referenceMonth) * t.Fraction * transactionFactor
