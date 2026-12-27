@@ -20,7 +20,7 @@ func Command() *ucli.Command {
 		&ucli.BoolFlag{Name: "verbose"},
 	}
 	flags = append(flags, args.MonteCarloFlags()...)
-	return &ucli.Command{Name: "project", CustomHelpTemplate: HelpText,
+	return &ucli.Command{Name: "monte-carlo/project", CustomHelpTemplate: HelpText,
 		ArgValidator: args.RejectPositionalArgs, Flags: flags, Action: run}
 }
 

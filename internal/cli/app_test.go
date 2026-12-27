@@ -13,11 +13,11 @@ func runCLI(args ...string) (code int, stdout, stderr string) {
 }
 
 func TestRunToolListAndHelp(t *testing.T) {
-	code, out, errOut := runCLI("help")
+	code, out, errOut := runCLI()
 	if code != 0 {
 		t.Fatalf("exit code = %d, stderr: %s", code, errOut)
 	}
-	for _, want := range []string{"project", "find-target", "monte-carlo project", "monte-carlo find-target"} {
+	for _, want := range []string{"project", "find-target", "monte-carlo/project", "monte-carlo/find-target"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("tool list does not contain %q:\n%s", want, out)
 		}
@@ -27,11 +27,10 @@ func TestRunToolListAndHelp(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"help", "project"}, "Tool: project"},
 		{[]string{"project", "-h"}, "Tool: project"},
-		{[]string{"help", "find-target"}, "Tool: find-target"},
-		{[]string{"help", "monte-carlo", "project"}, "Tool: monte-carlo project"},
-		{[]string{"monte-carlo", "find-target", "-h"}, "Tool: monte-carlo find-target"},
+		{[]string{"find-target", "--help"}, "Tool: find-target"},
+		{[]string{"monte-carlo/project", "--help"}, "TOOL: monte-carlo/project"},
+		{[]string{"monte-carlo/find-target", "-h"}, "TOOL: monte-carlo/find-target"},
 	} {
 		code, out, errOut = runCLI(test.args...)
 		if code != 0 {
@@ -67,7 +66,7 @@ func TestProjectAndFindTarget(t *testing.T) {
 }
 
 func TestMonteCarloCommands(t *testing.T) {
-	projectArgs := []string{"monte-carlo", "project", "--starting-capital", "1000", "--duration", "2m",
+	projectArgs := []string{"monte-carlo/project", "--starting-capital", "1000", "--duration", "2m",
 		"--interest-rate", "0%:0%:1m", "--transaction", "0", "--runs", "4", "--seed", "42", "--workers", "1"}
 	code, out, errOut := runCLI(projectArgs...)
 	if code != 0 {
@@ -85,7 +84,7 @@ func TestMonteCarloCommands(t *testing.T) {
 		t.Errorf("verbose project output does not contain results:\n%s", out)
 	}
 
-	findArgs := []string{"monte-carlo", "find-target", "--starting-capital", "1000", "--ending-capital", "1200",
+	findArgs := []string{"monte-carlo/find-target", "--starting-capital", "1000", "--ending-capital", "1200",
 		"--duration", "2m", "--interest-rate", "0%:0%:1m", "--runs", "3", "--seed", "42", "--workers", "1"}
 	code, out, errOut = runCLI(findArgs...)
 	if code != 0 {
@@ -110,7 +109,35 @@ func TestInvalidArgumentsUseToolHelp(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit code = %d, want 1", code)
 	}
-	if !strings.Contains(errOut, "--transaction") || !strings.Contains(errOut, "Tool: project") {
+	if !strings.Contains(errOut, "--transaction") || !strings.Contains(errOut, "For more details, run clinance project --help") || strings.Contains(errOut, "Tool: project") {
 		t.Errorf("unexpected error output:\n%s", errOut)
+	}
+}
+
+func TestMissingArgumentHintUsesFullCommandPath(t *testing.T) {
+	code, _, errOut := runCLI("monte-carlo/project")
+	if code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	if !strings.Contains(errOut, "missing required flag --starting-capital") ||
+		!strings.Contains(errOut, "For more details, run clinance monte-carlo/project --help") {
+		t.Errorf("unexpected error output:\n%s", errOut)
+	}
+	if strings.Contains(errOut, "TOOL: monte-carlo/project") {
+		t.Errorf("error output contains full help:\n%s", errOut)
+	}
+}
+
+func TestUnknownCommandHintUsesRootHelp(t *testing.T) {
+	for _, args := range [][]string{{"monte-carlo"}, {"monte-carlo/proj"}, {"trash", "--help"}, {"trash", "-h"}} {
+		code, _, errOut := runCLI(args...)
+		if code != 1 {
+			t.Errorf("%v: exit code = %d, want 1", args, code)
+		}
+		if !strings.Contains(errOut, `command "`+args[0]+`" not found`) ||
+			!strings.Contains(errOut, "For more details, run clinance --help") ||
+			strings.Contains(errOut, "clinance help --help") {
+			t.Errorf("%v: unexpected error output:\n%s", args, errOut)
+		}
 	}
 }

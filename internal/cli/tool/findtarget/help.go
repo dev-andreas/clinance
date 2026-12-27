@@ -1,18 +1,18 @@
 package findtarget
 
-const HelpText = `Tool: find-target
+const HelpText = `TOOL: find-target
 
 Find the recurring transaction that reaches a target capital by the end of
 the calculation period. A positive result adds money. A negative result takes
 money out.
 
-Usage:
+USAGE:
   clinance find-target --starting-capital <amount> --ending-capital <amount>
                        --duration <duration> --interest-rate <rates>
                        [--transaction <schedule>]
                        [--max-iterations <count>]
 
-Required arguments:
+REQUIRED ARGUMENTS:
   --starting-capital <amount>
       Capital at the beginning of the calculation. For example, 10000 or 0.
 
@@ -29,7 +29,7 @@ Required arguments:
         5%:1m               one rate applied monthly
         2%,2.5%,3%:1y       rates for successive years
 
-Optional arguments:
+REQUIRED ARGUMENTS:
   --transaction <schedule>
       Syntax: <interval>[/<increase>%[:<increase-interval>]]. This sets
       how often the found amount is applied and how it changes over time.
@@ -43,6 +43,6 @@ Optional arguments:
   --max-iterations <count>
       Maximum number of attempts to find an amount (default: 10000).
 
-Example:
+EXAMPLE:
   clinance find-target --starting-capital 1000 --ending-capital 100000 --duration 10y --interest-rate 5% --transaction 1m
 `

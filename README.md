@@ -13,18 +13,17 @@ go build -o clinance ./cmd/clinance
 ## Usage
 
 ```sh
+./clinance --help
 ./clinance <tool> [arguments]
-./clinance help
-./clinance help <tool>
-./clinance <tool> -h
+./clinance <tool> --help
 ```
 
 ## Tools
 
 - `project` - project a balance with fixed or scheduled interest rates and recurring transactions.
 - `find-target` - calculate the recurring deposit or withdrawal needed to reach a target balance.
-- `monte-carlo project` - run many projections with randomly varying interest rates.
-- `monte-carlo find-target` - calculate target transactions across many varying interest-rate scenarios.
+- `monte-carlo/project` - run many projections with randomly varying interest rates.
+- `monte-carlo/find-target` - calculate target transactions across many varying interest-rate scenarios.
 
 Positive transactions are deposits and negative transactions are withdrawals. Transactions can repeat monthly or yearly and may increase or decrease over time.
 
@@ -41,8 +40,8 @@ Positive transactions are deposits and negative transactions are withdrawals. Tr
 ./clinance find-target --starting-capital 1000 --ending-capital 100000 --interest-rate 5% --duration 10y
 
 # Simulate 1000 projections with a repeatable random seed
-./clinance monte-carlo project --starting-capital 10000 --duration 10y --interest-rate 5%:10% --transaction 100 --runs 1000 --seed 42
+./clinance monte-carlo/project --starting-capital 10000 --duration 10y --interest-rate 5%:10% --transaction 100 --runs 1000 --seed 42
 ```
 
-For full argument details (required/optional, defaults, accepted formats), run `./clinance help <tool>`.
+For full argument details (required/optional, defaults, accepted formats), run `./clinance <tool> --help`.
 Calculation results are written as YAML to standard output. Redirect the output to save it as a file.

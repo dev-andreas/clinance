@@ -1,18 +1,18 @@
 package project
 
-const HelpText = `Tool: monte-carlo project
+const HelpText = `TOOL: monte-carlo/project
 
 Run many capital projections with interest rates that vary randomly between
 runs. Each run uses the same starting capital and transaction schedule.
 
-Usage:
-  clinance monte-carlo project --starting-capital <amount> --duration <duration>
+USAGE:
+  clinance monte-carlo/project --starting-capital <amount> --duration <duration>
                                --interest-rate <distribution> --transaction <schedule>
                                [--stop-at <condition>] [--runs <count>]
                                [--seed <number>] [--workers <count>]
                                [--percentiles <values>] [--verbose]
 
-Required arguments:
+REQUIRED ARGUMENTS:
   --starting-capital <amount>
       Capital at the beginning of every run. For example, 10000 or 0.
 
@@ -35,7 +35,7 @@ Required arguments:
         -500:1y             take out 500 once a year
         100:2m/1%:6m        add 100 every two months and increase transaction by 1% every six months
 
-Optional arguments:
+OPTIONAL ARGUMENTS:
   --stop-at <condition>
       Stop a run when capital reaches the target (default: none):
         none                 continue for the full duration
@@ -60,6 +60,6 @@ Optional arguments:
       Include the result of every run in the output. By default, output
       contains summaries only.
 
-Example:
-  clinance monte-carlo project --starting-capital 10000 --duration 10y --interest-rate 5%:10% --transaction 100 --runs 1000 --seed 42
+EXAMPLE:
+  clinance monte-carlo/project --starting-capital 10000 --duration 10y --interest-rate 5%:10% --transaction 100 --runs 1000 --seed 42
 `

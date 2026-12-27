@@ -1,16 +1,16 @@
 package project
 
-const HelpText = `Tool: project
+const HelpText = `TOOL: project
 
 Project how capital changes over time with interest and regular transactions.
 Positive transactions add money. Negative transactions take money out.
 
-Usage:
+USAGE:
   clinance project --starting-capital <amount> --duration <duration>
                    --interest-rate <rates> --transaction <schedule>
                    [--stop-at <condition>]
 
-Required arguments:
+REQUIRED ARGUMENTS:
   --starting-capital <amount>
       Capital at the beginning of the projection. For example, 10000.
 
@@ -34,12 +34,12 @@ Required arguments:
         100:1m/3%           add 100 monthly, increasing 3% each year
         100/1%:6m           add 100 monthly, increasing 1% every six months
 
-Optional arguments:
+OPTIONAL ARGUMENTS:
   --stop-at <condition>
       Stop early when capital reaches the target (default: none):
         none                 continue for the full duration
         capital:<amount>     stop when capital reaches the amount
 
-Example:
+EXAMPLE:
   clinance project --starting-capital 1000 --duration 10y --interest-rate 5% --transaction 100
 `

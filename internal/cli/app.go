@@ -16,18 +16,6 @@ import (
 	ucli "github.com/urfave/cli/v3"
 )
 
-type tool struct {
-	name string
-	help string
-}
-
-var tools = []tool{
-	{name: "project", help: project.HelpText},
-	{name: "find-target", help: findtarget.HelpText},
-	{name: "monte-carlo project", help: montecarlo.HelpText},
-	{name: "monte-carlo find-target", help: montecarlofindtarget.HelpText},
-}
-
 // Run builds and executes the CLI and returns the process exit code.
 // cliArgs contains the arguments after the program name.
 func Run(cliArgs []string, stdout, stderr io.Writer) int {
@@ -41,8 +29,11 @@ func Run(cliArgs []string, stdout, stderr io.Writer) int {
 
 	var usageErr *args.UsageError
 	if errors.As(err, &usageErr) {
-		fmt.Fprintf(stderr, "error: %s\n\n", usageErr.Msg)
-		writeHelp(stderr, usageErr.Cmd)
+		fmt.Fprintf(stderr, "error: %s\n", usageErr.Msg)
+		if usageErr.Cmd != nil {
+			fmt.Fprintf(stderr, "For more details, run %s --help\n", strings.Join(usageErr.Cmd.Path(), " "))
+		}
+		return 1
 	}
 
 	fmt.Fprintf(stderr, "internal error: %s\n", err)
@@ -54,18 +45,16 @@ func New(stdout, stderr io.Writer) *ucli.Command {
 	commands := []*ucli.Command{
 		project.Command(),
 		findtarget.Command(),
-		{Name: "monte-carlo", Commands: []*ucli.Command{
-			montecarlo.Command(),
-			montecarlofindtarget.Command(),
-		}},
+		montecarlo.Command(),
+		montecarlofindtarget.Command(),
 	}
-	commands = append(commands, helpCommand())
 
 	return &ucli.Command{
 		Name:                          "clinance",
 		Writer:                        stdout,
 		ErrWriter:                     stderr,
 		HideVersion:                   true,
+		HideHelpCommand:               true,
 		CustomRootCommandHelpTemplate: toolListText,
 		// Errors are mapped to exit codes by Run; do not let urfave call os.Exit.
 		ExitErrHandler: func(context.Context, *ucli.Command, error) {},
@@ -78,21 +67,4 @@ func New(stdout, stderr io.Writer) *ucli.Command {
 		},
 		Commands: commands,
 	}
-}
-
-func writeHelp(w io.Writer, cmd *ucli.Command) {
-	if cmd == nil {
-		fmt.Fprint(w, toolListText)
-		return
-	}
-
-	fullName := strings.Join(cmd.Path(), " ")
-	fullName = strings.TrimPrefix(fullName, "clinance ")
-	for _, t := range tools {
-		if t.name == fullName {
-			fmt.Fprint(w, t.help)
-			return
-		}
-	}
-	fmt.Fprint(w, toolListText)
 }

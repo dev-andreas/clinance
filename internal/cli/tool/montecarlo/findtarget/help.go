@@ -1,13 +1,13 @@
 package findtarget
 
-const HelpText = `Tool: monte-carlo find-target
+const HelpText = `TOOL: monte-carlo/find-target
 
 Run many calculations to find the recurring transaction needed to reach a
 target capital. Each run uses a different sequence of interest rates.
 Positive results add money. Negative results take money out.
 
-Usage:
-  clinance monte-carlo find-target --starting-capital <amount>
+USAGE:
+  clinance monte-carlo/find-target --starting-capital <amount>
                                    --ending-capital <amount> --duration <duration>
                                    --interest-rate <distribution>
                                    [--transaction <schedule>]
@@ -15,7 +15,7 @@ Usage:
                                    [--seed <number>] [--workers <count>]
                                    [--percentiles <values>] [--verbose]
 
-Required arguments:
+REQUIRED ARGUMENTS:
   --starting-capital <amount>
       Capital at the beginning of every run. For example, 10000 or 0.
 
@@ -32,7 +32,7 @@ Required arguments:
         5%:10%       mean 5%, standard deviation 10%, sampled yearly
         4%:8%:1m     sampled monthly
 
-Optional arguments:
+OPTIONAL ARGUMENTS:
   --transaction <schedule>
       Syntax: <interval>[/<increase>%[:<increase-interval>]]. This sets
       how often the found amount is applied and how it changes over time.
@@ -65,6 +65,6 @@ Optional arguments:
       Include the result of every run in the output. By default, output
       contains summaries only.
 
-Example:
-  clinance monte-carlo find-target --starting-capital 10000 --ending-capital 100000 --duration 10y --interest-rate 5%:10% --runs 1000 --seed 42
+EXAMPLE:
+  clinance monte-carlo/find-target --starting-capital 10000 --ending-capital 100000 --duration 10y --interest-rate 5%:10% --runs 1000 --seed 42
 `
