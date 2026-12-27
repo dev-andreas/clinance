@@ -66,6 +66,16 @@ func ParsePositiveInt(s string) (int, error) {
 	return n, nil
 }
 
+// ParsePositiveFloat parses a strictly positive finite number.
+func ParsePositiveFloat(s string) (float64, error) {
+	s = strings.TrimSpace(s)
+	value, err := strconv.ParseFloat(s, 64)
+	if err != nil || value <= 0 || math.IsInf(value, 0) || math.IsNaN(value) {
+		return 0, fmt.Errorf("invalid value %q: expected a positive finite number", s)
+	}
+	return value, nil
+}
+
 // ParseAmount parses a money value. When allowZero is false the value must be
 // strictly positive.
 func ParseAmount(s string, allowZero bool) (float64, error) {

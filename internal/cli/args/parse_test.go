@@ -82,6 +82,41 @@ func TestParsePositiveInt(t *testing.T) {
 	}
 }
 
+func TestParsePositiveFloat(t *testing.T) {
+	tests := []struct {
+		input   string
+		want    float64
+		wantErr bool
+	}{
+		{input: "0.01", want: 0.01},
+		{input: " 1e-6 ", want: 1e-6},
+		{input: "0", wantErr: true},
+		{input: "-1", wantErr: true},
+		{input: "NaN", wantErr: true},
+		{input: "Inf", wantErr: true},
+		{input: "abc", wantErr: true},
+		{input: "", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			got, err := ParsePositiveFloat(tt.input)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("expected error, got %v", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !almostEqual(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestParseAmount(t *testing.T) {
 	tests := []struct {
 		input     string

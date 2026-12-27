@@ -10,7 +10,7 @@ USAGE:
   clinance find-target --starting-capital <amount> --ending-capital <amount>
                        --duration <duration> --interest-rate <rates>
                        [--transaction <schedule>]
-                       [--max-iterations <count>]
+                       [--max-iterations <count>] [--tolerance <amount>]
 
 REQUIRED ARGUMENTS:
   --starting-capital <amount>
@@ -29,7 +29,7 @@ REQUIRED ARGUMENTS:
         5%:1m               one rate applied monthly
         2%,2.5%,3%:1y       rates for successive years
 
-REQUIRED ARGUMENTS:
+OPTIONAL ARGUMENTS:
   --transaction <schedule>
       Syntax: <interval>[/<increase>%[:<increase-interval>]]. This sets
       how often the found amount is applied and how it changes over time.
@@ -42,6 +42,9 @@ REQUIRED ARGUMENTS:
 
   --max-iterations <count>
       Maximum number of attempts to find an amount (default: 10000).
+
+  --tolerance <amount>
+      Absolute precision for the found transaction amount (default: 0.01).
 
 EXAMPLE:
   clinance find-target --starting-capital 1000 --ending-capital 100000 --duration 10y --interest-rate 5% --transaction 1m

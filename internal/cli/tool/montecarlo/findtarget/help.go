@@ -11,7 +11,8 @@ USAGE:
                                    --ending-capital <amount> --duration <duration>
                                    --interest-rate <distribution>
                                    [--transaction <schedule>]
-                                   [--max-iterations <count>] [--runs <count>]
+                                   [--max-iterations <count>] [--tolerance <amount>]
+                                   [--runs <count>]
                                    [--seed <number>] [--workers <count>]
                                    [--percentiles <values>] [--verbose]
 
@@ -45,6 +46,9 @@ OPTIONAL ARGUMENTS:
 
   --max-iterations <count>
       Maximum number of attempts for each run (default: 10000).
+
+  --tolerance <amount>
+      Absolute precision for the found transaction amount (default: 0.01).
 
   --runs <count>
       Number of independent runs (default: 10000).

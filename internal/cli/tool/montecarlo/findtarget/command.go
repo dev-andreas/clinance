@@ -12,6 +12,7 @@ import (
 
 const defaultMaxIterations = "10000"
 const defaultTransactionSchedule = "1m/0%"
+const defaultTolerance = "0.01"
 
 func Command() *ucli.Command {
 	flags := []ucli.Flag{
@@ -21,6 +22,7 @@ func Command() *ucli.Command {
 		&ucli.StringFlag{Name: "interest-rate"},
 		&ucli.StringFlag{Name: "transaction", Value: defaultTransactionSchedule},
 		&ucli.StringFlag{Name: "max-iterations", Value: defaultMaxIterations},
+		&ucli.StringFlag{Name: "tolerance", Value: defaultTolerance},
 		&ucli.BoolFlag{Name: "verbose"},
 	}
 	flags = append(flags, args.MonteCarloFlags()...)
@@ -53,6 +55,10 @@ func run(_ context.Context, cmd *ucli.Command) error {
 	if err != nil {
 		return args.FlagError(cmd, "max-iterations", err)
 	}
+	tolerance, err := args.ParsePositiveFloat(cmd.String("tolerance"))
+	if err != nil {
+		return args.FlagError(cmd, "tolerance", err)
+	}
 	schedule, err := args.ParseTransactionSchedule(cmd.String("transaction"))
 	if err != nil {
 		return args.FlagError(cmd, "transaction", err)
@@ -71,7 +77,7 @@ func run(_ context.Context, cmd *ucli.Command) error {
 	}
 	amounts, err := business.FindTargetMonteCarlo(startingCapital, endingCapital, duration, transaction,
 		business.NormalDistInterestRate{Mean: rate.Mean, Stddev: rate.Stddev, InterestRateInterval: rate.Interval},
-		maxIterations, 1e-6, config)
+		maxIterations, tolerance, config)
 	if err != nil {
 		return err
 	}

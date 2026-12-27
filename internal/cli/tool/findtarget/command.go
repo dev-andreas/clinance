@@ -12,6 +12,7 @@ import (
 
 const defaultMaxIterations = "10000"
 const defaultTransactionSchedule = "1m/0%"
+const defaultTolerance = "0.01"
 
 func Command() *ucli.Command {
 	return &ucli.Command{
@@ -24,6 +25,7 @@ func Command() *ucli.Command {
 			&ucli.StringFlag{Name: "interest-rate"},
 			&ucli.StringFlag{Name: "transaction", Value: defaultTransactionSchedule},
 			&ucli.StringFlag{Name: "max-iterations", Value: defaultMaxIterations},
+			&ucli.StringFlag{Name: "tolerance", Value: defaultTolerance},
 		},
 		Action: run,
 	}
@@ -50,6 +52,10 @@ func run(_ context.Context, cmd *ucli.Command) error {
 	if err != nil {
 		return args.FlagError(cmd, "max-iterations", err)
 	}
+	tolerance, err := args.ParsePositiveFloat(cmd.String("tolerance"))
+	if err != nil {
+		return args.FlagError(cmd, "tolerance", err)
+	}
 	schedule, err := args.ParseTransactionSchedule(cmd.String("transaction"))
 	if err != nil {
 		return args.FlagError(cmd, "transaction", err)
@@ -59,7 +65,7 @@ func run(_ context.Context, cmd *ucli.Command) error {
 		Interval: schedule.Interval, Growth: schedule.Growth, GrowthInterval: schedule.GrowthInterval,
 	}
 	amount, history, err := business.FindTarget(startingCapital, endingCapital, duration, transaction,
-		makeInterestRate(rates, rateInterval), maxIterations, 1e-6)
+		makeInterestRate(rates, rateInterval), maxIterations, tolerance)
 	if err != nil {
 		return err
 	}

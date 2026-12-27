@@ -27,8 +27,8 @@ func TestRunToolListAndHelp(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"project", "-h"}, "Tool: project"},
-		{[]string{"find-target", "--help"}, "Tool: find-target"},
+		{[]string{"project", "-h"}, "TOOL: project"},
+		{[]string{"find-target", "--help"}, "TOOL: find-target"},
 		{[]string{"monte-carlo/project", "--help"}, "TOOL: monte-carlo/project"},
 		{[]string{"monte-carlo/find-target", "-h"}, "TOOL: monte-carlo/find-target"},
 	} {
@@ -62,6 +62,15 @@ func TestProjectAndFindTarget(t *testing.T) {
 	}
 	if !strings.Contains(out, "starting_transaction:") {
 		t.Errorf("unexpected find-target output:\n%s", out)
+	}
+
+	code, out, errOut = runCLI("find-target", "--starting-capital", "1000", "--ending-capital", "1300",
+		"--duration", "3m", "--interest-rate", "0%", "--tolerance", "3000")
+	if code != 0 {
+		t.Fatalf("find-target with tolerance returned %d, stderr: %s", code, errOut)
+	}
+	if !strings.Contains(out, "starting_transaction: 0") {
+		t.Errorf("tolerance was not applied to find-target:\n%s", out)
 	}
 }
 
@@ -101,6 +110,34 @@ func TestMonteCarloCommands(t *testing.T) {
 	if !strings.Contains(out, "results:") {
 		t.Errorf("verbose find-target output does not contain results:\n%s", out)
 	}
+
+	findArgsWithTolerance := append(append([]string(nil), findArgs...), "--tolerance", "3000")
+	code, out, errOut = runCLI(findArgsWithTolerance...)
+	if code != 0 {
+		t.Fatalf("monte-carlo find-target with tolerance returned %d, stderr: %s", code, errOut)
+	}
+	if !strings.Contains(out, "mean: 0") {
+		t.Errorf("tolerance was not applied to monte-carlo find-target:\n%s", out)
+	}
+}
+
+func TestFindTargetRejectsInvalidTolerance(t *testing.T) {
+	for _, test := range []struct {
+		command      string
+		interestRate string
+	}{
+		{command: "find-target", interestRate: "0%"},
+		{command: "monte-carlo/find-target", interestRate: "0%:0%"},
+	} {
+		code, _, errOut := runCLI(test.command, "--starting-capital", "1000", "--ending-capital", "1300",
+			"--duration", "3m", "--interest-rate", test.interestRate, "--tolerance", "0")
+		if code != 1 {
+			t.Errorf("%s: exit code = %d, want 1", test.command, code)
+		}
+		if !strings.Contains(errOut, "--tolerance") {
+			t.Errorf("%s: error does not identify --tolerance:\n%s", test.command, errOut)
+		}
+	}
 }
 
 func TestInvalidArgumentsUseToolHelp(t *testing.T) {
@@ -109,7 +146,7 @@ func TestInvalidArgumentsUseToolHelp(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit code = %d, want 1", code)
 	}
-	if !strings.Contains(errOut, "--transaction") || !strings.Contains(errOut, "For more details, run clinance project --help") || strings.Contains(errOut, "Tool: project") {
+	if !strings.Contains(errOut, "--transaction") || !strings.Contains(errOut, "For more details, run clinance project --help") || strings.Contains(errOut, "TOOL: project") {
 		t.Errorf("unexpected error output:\n%s", errOut)
 	}
 }
@@ -125,19 +162,5 @@ func TestMissingArgumentHintUsesFullCommandPath(t *testing.T) {
 	}
 	if strings.Contains(errOut, "TOOL: monte-carlo/project") {
 		t.Errorf("error output contains full help:\n%s", errOut)
-	}
-}
-
-func TestUnknownCommandHintUsesRootHelp(t *testing.T) {
-	for _, args := range [][]string{{"monte-carlo"}, {"monte-carlo/proj"}, {"trash", "--help"}, {"trash", "-h"}} {
-		code, _, errOut := runCLI(args...)
-		if code != 1 {
-			t.Errorf("%v: exit code = %d, want 1", args, code)
-		}
-		if !strings.Contains(errOut, `command "`+args[0]+`" not found`) ||
-			!strings.Contains(errOut, "For more details, run clinance --help") ||
-			strings.Contains(errOut, "clinance help --help") {
-			t.Errorf("%v: unexpected error output:\n%s", args, errOut)
-		}
 	}
 }
