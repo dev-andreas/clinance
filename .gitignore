@@ -19,6 +19,9 @@
 # Go workspace file
 go.work
 
+# Go debugging 
+__debug_bin*
+
 repomix-output.xml
 .DS_Store
 
