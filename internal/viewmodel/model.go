@@ -51,10 +51,10 @@ func ToFindTargetVM(target float64, result business.CapitalHistoryReader) FindTa
 }
 
 type MonteCarloSummary struct {
-	Mean        float64             `yaml:"mean"`
-	Max         float64             `yaml:"max"`
-	Min         float64             `yaml:"min"`
-	Percentiles map[float64]float64 `yaml:"percentiles,omitempty"`
+	Mean        float64         `yaml:"mean"`
+	Max         float64         `yaml:"max"`
+	Min         float64         `yaml:"min"`
+	Percentiles map[int]float64 `yaml:"percentiles,omitempty"`
 }
 
 type ProjectCapitalMonteCarloVM struct {
@@ -63,7 +63,7 @@ type ProjectCapitalMonteCarloVM struct {
 	Results       []ProjectCapitalResult `yaml:"results,omitempty"`
 }
 
-func ToProjectCapitalMonteCarloVM(results []business.ProjectMonteCarloTrial, includeResults bool, percentiles []float64) (ProjectCapitalMonteCarloVM, error) {
+func ToProjectCapitalMonteCarloVM(results []business.ProjectMonteCarloTrial, includeResults bool, percentiles []int) (ProjectCapitalMonteCarloVM, error) {
 	endingCapitalValues := make([]float64, len(results))
 	durationValues := make([]float64, len(results))
 	var vmResults []ProjectCapitalResult
@@ -101,7 +101,7 @@ type FindTargetMonteCarloVM struct {
 	Results           []FindTargetResult `yaml:"results,omitempty"`
 }
 
-func ToFindTargetMonteCarloVM(targets []float64, includeResults bool, percentiles []float64) (FindTargetMonteCarloVM, error) {
+func ToFindTargetMonteCarloVM(targets []float64, includeResults bool, percentiles []int) (FindTargetMonteCarloVM, error) {
 	var vmResults []FindTargetResult
 	if includeResults {
 		vmResults = make([]FindTargetResult, len(targets))
@@ -135,7 +135,7 @@ func toCapitalProjectionMonths(history business.CapitalHistoryReader) []CapitalP
 	return result
 }
 
-func toMonteCarloSummary(values []float64, requestedPercentiles []float64) (MonteCarloSummary, error) {
+func toMonteCarloSummary(values []float64, requestedPercentiles []int) (MonteCarloSummary, error) {
 	if len(values) == 0 {
 		return MonteCarloSummary{}, errors.New("cannot summarize no values")
 	}
@@ -147,7 +147,7 @@ func toMonteCarloSummary(values []float64, requestedPercentiles []float64) (Mont
 	summary := MonteCarloSummary{
 		Min:         values[0],
 		Max:         values[0],
-		Percentiles: make(map[float64]float64, len(percentiles)),
+		Percentiles: make(map[int]float64, len(percentiles)),
 	}
 	for _, value := range values {
 		summary.Mean += value / float64(len(values))

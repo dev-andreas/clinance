@@ -228,7 +228,7 @@ func TestMonteCarloProjectEndToEndSummarizesDeterministicRuns(t *testing.T) {
 		requireNear(t, summary.Mean, want, 1e-9)
 		requireNear(t, summary.Min, want, 1e-9)
 		requireNear(t, summary.Max, want, 1e-9)
-		for _, percentile := range []float64{0, 50, 100} {
+		for _, percentile := range []int{0, 50, 100} {
 			requireNear(t, summary.Percentiles[percentile], want, 1e-9)
 		}
 	}
@@ -316,7 +316,7 @@ func TestMonteCarloFindTargetEndToEndSummarizesVerboseResults(t *testing.T) {
 	requireNear(t, vm.Mean, 100, 0.01)
 	requireNear(t, vm.Min, 100, 0.01)
 	requireNear(t, vm.Max, 100, 0.01)
-	for _, percentile := range []float64{0, 50, 100} {
+	for _, percentile := range []int{0, 50, 100} {
 		requireNear(t, vm.Percentiles[percentile], 100, 0.01)
 	}
 	if len(vm.Results) != 4 {

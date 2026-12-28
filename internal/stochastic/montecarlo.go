@@ -23,7 +23,7 @@ type MonteCarloConfig struct {
 }
 
 type Percentile struct {
-	Percentile float64
+	Percentile int
 	Value      float64
 }
 
@@ -103,7 +103,7 @@ func GetValues[T any, U cmp.Ordered](results []T, f func(T) U) []U {
 
 // GetPercentiles returns the requested percentiles (0..100) of values using
 // linear interpolation. Values is not modified.
-func GetPercentiles(values []float64, percentiles []float64) ([]Percentile, error) {
+func GetPercentiles(values []float64, percentiles []int) ([]Percentile, error) {
 	if len(values) == 0 {
 		return nil, errors.New("cannot calculate percentiles of empty values")
 	}
@@ -118,11 +118,8 @@ func GetPercentiles(values []float64, percentiles []float64) ([]Percentile, erro
 
 	results := make([]Percentile, len(percentiles))
 	for i, p := range percentiles {
-		if math.IsNaN(p) {
-			return nil, fmt.Errorf("percentile at index %d is NaN", i)
-		}
-		p = math.Min(math.Max(p, 0), 100)
-		position := p / 100 * float64(len(sorted)-1)
+		p = min(max(p, 0), 100)
+		position := float64(p) / 100 * float64(len(sorted)-1)
 		low := int(math.Floor(position))
 		high := int(math.Ceil(position))
 
@@ -134,7 +131,7 @@ func GetPercentiles(values []float64, percentiles []float64) ([]Percentile, erro
 				}
 				value = math.Inf(-1)
 			} else {
-				fraction := position-float64(low)
+				fraction := position - float64(low)
 				value = sorted[low]*(1-fraction) + sorted[high]*fraction
 			}
 		}

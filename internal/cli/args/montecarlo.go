@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"fmt"
-	"math"
 	"runtime"
 	"strconv"
 	"strings"
@@ -27,13 +26,21 @@ func MonteCarloFlags() []ucli.Flag {
 	}
 }
 
-func ParseMonteCarloPercentiles(cmd *ucli.Command) ([]float64, error) {
-	parts := strings.Split(cmd.String("percentiles"), ",")
-	percentiles := make([]float64, len(parts))
+func ParseMonteCarloPercentiles(cmd *ucli.Command) ([]int, error) {
+	percentiles, err := parseMonteCarloPercentiles(cmd.String("percentiles"))
+	if err != nil {
+		return nil, FlagError(cmd, "percentiles", err)
+	}
+	return percentiles, nil
+}
+
+func parseMonteCarloPercentiles(input string) ([]int, error) {
+	parts := strings.Split(input, ",")
+	percentiles := make([]int, len(parts))
 	for i, part := range parts {
-		value, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
-		if err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || value > 100 {
-			return nil, FlagError(cmd, "percentiles", fmt.Errorf("expected comma-separated numbers from 0 to 100"))
+		value, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || value < 0 || value > 100 {
+			return nil, fmt.Errorf("expected comma-separated whole numbers from 0 to 100")
 		}
 		percentiles[i] = value
 	}

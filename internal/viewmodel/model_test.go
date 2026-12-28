@@ -53,7 +53,7 @@ func TestToFindTargetVM(t *testing.T) {
 }
 
 func TestToProjectCapitalMonteCarloVM(t *testing.T) {
-	percentiles := []float64{5, 50, 95}
+	percentiles := []int{5, 50, 95}
 	result, err := ToProjectCapitalMonteCarloVM([]business.ProjectMonteCarloTrial{
 		{EndingCapital: 10, Duration: 1},
 		{EndingCapital: 20, Duration: 2},
@@ -82,7 +82,7 @@ func TestToProjectCapitalMonteCarloVM(t *testing.T) {
 func TestMonteCarloViewModelsOmitResultsWhenNotRequested(t *testing.T) {
 	projectResult, err := ToProjectCapitalMonteCarloVM([]business.ProjectMonteCarloTrial{
 		{EndingCapital: 10, Duration: 1},
-	}, false, []float64{5, 50, 95})
+	}, false, []int{5, 50, 95})
 	if err != nil {
 		t.Fatalf("ToProjectCapitalMonteCarloVM() error = %v", err)
 	}
@@ -90,7 +90,7 @@ func TestMonteCarloViewModelsOmitResultsWhenNotRequested(t *testing.T) {
 		t.Errorf("project results = %+v, want omitted", projectResult.Results)
 	}
 
-	targetResult, err := ToFindTargetMonteCarloVM([]float64{10}, false, []float64{5, 50, 95})
+	targetResult, err := ToFindTargetMonteCarloVM([]float64{10}, false, []int{5, 50, 95})
 	if err != nil {
 		t.Fatalf("ToFindTargetMonteCarloVM() error = %v", err)
 	}
@@ -100,7 +100,7 @@ func TestMonteCarloViewModelsOmitResultsWhenNotRequested(t *testing.T) {
 }
 
 func TestToFindTargetMonteCarloVM(t *testing.T) {
-	result, err := ToFindTargetMonteCarloVM([]float64{-10, 0, 10}, true, []float64{5, 50, 95})
+	result, err := ToFindTargetMonteCarloVM([]float64{-10, 0, 10}, true, []int{5, 50, 95})
 	if err != nil {
 		t.Fatalf("ToFindTargetMonteCarloVM() error = %v", err)
 	}
@@ -113,10 +113,10 @@ func TestToFindTargetMonteCarloVM(t *testing.T) {
 }
 
 func TestMonteCarloConvertersReturnPercentileErrors(t *testing.T) {
-	if _, err := ToProjectCapitalMonteCarloVM(nil, false, []float64{5, 50, 95}); err == nil {
+	if _, err := ToProjectCapitalMonteCarloVM(nil, false, []int{5, 50, 95}); err == nil {
 		t.Error("ToProjectCapitalMonteCarloVM() expected an error for no results")
 	}
-	if _, err := ToFindTargetMonteCarloVM([]float64{math.NaN()}, false, []float64{5, 50, 95}); err == nil {
+	if _, err := ToFindTargetMonteCarloVM([]float64{math.NaN()}, false, []int{5, 50, 95}); err == nil {
 		t.Error("ToFindTargetMonteCarloVM() expected an error for NaN results")
 	}
 }

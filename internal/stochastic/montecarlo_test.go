@@ -47,7 +47,7 @@ func TestRunInvalidConfig(t *testing.T) {
 func TestGetPercentilesInterpolatesWithoutModifyingValues(t *testing.T) {
 	values := []float64{4, 1, 3, 2, 5}
 	original := slices.Clone(values)
-	got, err := GetPercentiles(values, []float64{50, 25, 0, 100})
+	got, err := GetPercentiles(values, []int{50, 25, 0, 100})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestGetPercentilesInterpolatesWithoutModifyingValues(t *testing.T) {
 }
 
 func TestGetPercentilesLinearlyInterpolates(t *testing.T) {
-	got, err := GetPercentiles([]float64{20, 10}, []float64{25, 75})
+	got, err := GetPercentiles([]float64{20, 10}, []int{25, 75})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,13 +84,13 @@ func TestGetPercentilesHandlesDegenerateInputs(t *testing.T) {
 	tests := []struct {
 		name   string
 		values []float64
-		ps     []float64
+		ps     []int
 		want   []Percentile
 	}{
 		{
 			name:   "single value",
 			values: []float64{7},
-			ps:     []float64{0, 50, 100},
+			ps:     []int{0, 50, 100},
 			want: []Percentile{
 				{Percentile: 0, Value: 7},
 				{Percentile: 50, Value: 7},
@@ -100,7 +100,7 @@ func TestGetPercentilesHandlesDegenerateInputs(t *testing.T) {
 		{
 			name:   "duplicate values",
 			values: []float64{4, 4, 4},
-			ps:     []float64{25, 50, 75},
+			ps:     []int{25, 50, 75},
 			want: []Percentile{
 				{Percentile: 25, Value: 4},
 				{Percentile: 50, Value: 4},
@@ -130,7 +130,7 @@ func TestGetPercentilesHandlesDegenerateInputs(t *testing.T) {
 }
 
 func TestGetPercentilesHandlesExtremeAndInfiniteValues(t *testing.T) {
-	got, err := GetPercentiles([]float64{-math.MaxFloat64, math.MaxFloat64}, []float64{50})
+	got, err := GetPercentiles([]float64{-math.MaxFloat64, math.MaxFloat64}, []int{50})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestGetPercentilesHandlesExtremeAndInfiniteValues(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 
-	got, err = GetPercentiles([]float64{math.Inf(-1), 0, math.Inf(1)}, []float64{25, 75})
+	got, err = GetPercentiles([]float64{math.Inf(-1), 0, math.Inf(1)}, []int{25, 75})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,13 +150,13 @@ func TestGetPercentilesHandlesExtremeAndInfiniteValues(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 
-	if _, err := GetPercentiles([]float64{math.Inf(-1), math.Inf(1)}, []float64{50}); err == nil {
+	if _, err := GetPercentiles([]float64{math.Inf(-1), math.Inf(1)}, []int{50}); err == nil {
 		t.Fatal("expected an error interpolating between opposite infinities")
 	}
 }
 
 func TestGetPercentilesClampsAndHandlesInfinities(t *testing.T) {
-	got, err := GetPercentiles([]float64{1, math.Inf(1), math.Inf(1)}, []float64{-1, 90, 101})
+	got, err := GetPercentiles([]float64{1, math.Inf(1), math.Inf(1)}, []int{-1, 90, 101})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,13 +171,10 @@ func TestGetPercentilesClampsAndHandlesInfinities(t *testing.T) {
 }
 
 func TestGetPercentilesRejectsInvalidInputs(t *testing.T) {
-	if _, err := GetPercentiles(nil, []float64{50}); err == nil {
+	if _, err := GetPercentiles(nil, []int{50}); err == nil {
 		t.Fatal("expected an error for empty values")
 	}
-	if _, err := GetPercentiles([]float64{1, 2}, []float64{math.NaN()}); err == nil {
-		t.Fatal("expected an error for a NaN percentile")
-	}
-	if _, err := GetPercentiles([]float64{1, math.NaN()}, []float64{50}); err == nil {
+	if _, err := GetPercentiles([]float64{1, math.NaN()}, []int{50}); err == nil {
 		t.Fatal("expected an error for NaN values")
 	}
 }
