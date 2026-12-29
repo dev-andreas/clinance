@@ -6,13 +6,22 @@ It also calculates the regular deposit or withdrawal needed to reach a target ba
 
 ## How to install
 
-Requires Go. Install the executable to `/usr/local/bin` with:
+Requires Go.
+Clone this repository:
+
+```sh
+git clone https://github.com/dev-andreas/clinance.git
+cd clinance
+```
+
+
+Then install the executable to `/usr/local/bin` with:
 
 ```sh
 sudo make install
 ```
 
-Then run `clinance --help`. To uninstall it, run `sudo make uninstall`.
+Then run `clinance --help`.
 
 You can choose another installation prefix, for example:
 
@@ -20,7 +29,7 @@ You can choose another installation prefix, for example:
 make install PREFIX="$HOME/.local"
 ```
 
-You can uninstall it again using
+To uninstall it, run
 
 ```sh
 make uninstall
