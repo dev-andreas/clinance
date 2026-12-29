@@ -16,6 +16,9 @@ import (
 	ucli "github.com/urfave/cli/v3"
 )
 
+// version is set by the build and identifies unconfigured builds as development builds.
+var version = "dev"
+
 // Run builds and executes the CLI and returns the process exit code.
 // cliArgs contains the arguments after the program name.
 func Run(cliArgs []string, stdout, stderr io.Writer) int {
@@ -53,7 +56,7 @@ func New(stdout, stderr io.Writer) *ucli.Command {
 		Name:                          "clinance",
 		Writer:                        stdout,
 		ErrWriter:                     stderr,
-		HideVersion:                   true,
+		Version:                       version,
 		HideHelpCommand:               true,
 		CustomRootCommandHelpTemplate: toolListText,
 		// Errors are mapped to exit codes by Run; do not let urfave call os.Exit.

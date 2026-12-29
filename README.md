@@ -8,15 +8,20 @@ It also calculates the regular deposit or withdrawal needed to reach a target ba
 
 Requires Go.
 Clone this repository:
-
 ```sh
 git clone https://github.com/dev-andreas/clinance.git
 cd clinance
 ```
 
+Checkout the correct version:
+```sh
+git fetch --tags
+git tag --list --sort=-version:refname
+git checkout v1.0.0
+```
+Replace `v1.0.0` in the checkout command with the tag you want to install.
 
 Then install the executable to `/usr/local/bin` with:
-
 ```sh
 sudo make install
 ```
