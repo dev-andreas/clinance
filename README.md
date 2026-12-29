@@ -4,10 +4,26 @@
 
 It also calculates the regular deposit or withdrawal needed to reach a target balance. For uncertain interest rates, the Monte Carlo tools run many simulations and summarize the range of possible results.
 
-## Build
+## How to install
+
+Requires Go. Install the executable to `/usr/local/bin` with:
 
 ```sh
-go build -o clinance ./cmd/clinance
+sudo make install
+```
+
+Then run `clinance --help`. To uninstall it, run `sudo make uninstall`.
+
+You can choose another installation prefix, for example:
+
+```sh
+make install PREFIX="$HOME/.local"
+```
+
+You can uninstall it again using
+
+```sh
+make uninstall
 ```
 
 ## Usage
